@@ -9,6 +9,7 @@ import { RECOMMENDED_ROW_COPY, RECOMMENDED_ROW_LABELS, RECOMMENDED_ROWS, type Re
 import { PAGE_SHADING_COPY, PAGE_SHADINGS, type PageShading } from '../../home/pageShading';
 import { TITLE_SIZE_COPY, TITLE_SIZES, type TitleSize } from '../../home/titleSize';
 import { COVER_CORNERS, COVER_SHAPES, type CoverCorners, type CoverShape } from '../../home/coverLook';
+import type { Tier } from '../../logic/progress';
 import { ROW_STYLES, type RowStyle } from '../../home/recentsLayout';
 import { SLOT_INDEXES } from '../../logic/infoSlots';
 import { GAME_INFO_VIEW, HOME_ROW_VIEW, VERSIONS_VIEW } from '../views';
@@ -94,6 +95,10 @@ export function GamePage({ v, a }: PageProps) {
             {SLOT_INDEXES.map(slot => <MenuAction key={slot} id={`gg:game-page:slot:${slot}`} className="gg-plugin-picker" onAction={() => a.open(`${GAME_INFO_VIEW}:${slot}`)}>
                 <span>{slotLabel(slot)}</span><span className="gg-plugin-value">{slotValueLabel(slotValue(v.settings, slot))}<LuChevronRight aria-hidden="true" /></span>
             </MenuAction>)}
+            {v.settings.infoSlots.featured === 'hltb' && <SegmentRow<Tier> id="gg:game-page:hltbTier" label="HowLongToBeat time"
+                description="Which time the featured HowLongToBeat stat shows. A game without it shows the next it has."
+                options={['main', 'mainExtras', 'completionist']} labels={{ main: 'Main', mainExtras: 'Main + Extras', completionist: '100%' }}
+                value={v.settings.hltbTier} onSelect={value => a.run(a.store.setHltbTier(value))} />}
             <h3>HowLongToBeat match</h3>
             {game ? <div className="gg-plugin-card">
                 <div className="gg-plugin-card-title"><span>{game.name}</span><span className="gg-plugin-dim">{game.match}</span></div>

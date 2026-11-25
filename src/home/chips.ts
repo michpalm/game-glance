@@ -1,3 +1,5 @@
+import { featuredHltb, HLTB_TIER_LABEL } from '../logic/hltbTier';
+import type { HltbTimes, Tier } from '../logic/progress';
 import { formatAchievements, formatHours, minutesToHours } from '../logic/format';
 import { formatLastPlayed } from './recents';
 import { tr } from '../i18n/steamText';
@@ -22,6 +24,9 @@ export interface GameChipInput {
     /** Unix seconds; shown in the eyebrow under the title ("Last played · Today"), no longer as a chip. */
     lastPlayed: number;
     hltbMainHours: number | null;
+    /** The game's HowLongToBeat times, when known: the chip then shows `hltbTier` (#97) instead of the main story. */
+    hltbTimes?: HltbTimes | null;
+    hltbTier?: Tier;
     /** Set for a game new to the library (never played): when it was added. Replaces Played and Last played. */
     addedAt?: number;
     /** The game's ProtonDB rating; null or missing (not a Steam game, no rating, not known yet) leaves the chip out. */
@@ -44,15 +49,19 @@ export function gameChips(i: GameChipInput & { slots: GameInfoSlots }, now: numb
             progress: Math.min(1, Math.max(0, achieved / total)),
         });
     }
-    if (i.hltbMainHours !== null && i.hltbMainHours > 0) {
+    const tier = i.hltbTier ?? 'main';
+    const shown = i.hltbTimes !== undefined
+        ? featuredHltb(i.hltbTimes, tier)
+        : i.hltbMainHours !== null && i.hltbMainHours > 0 ? { tier: 'main' as Tier, hours: i.hltbMainHours } : null;
+    if (shown) {
         chips.push({
             key: 'hltb',
-            label: 'HLTB main',
-            value: formatHours(i.hltbMainHours, locale),
-            progress: Math.min(1, playedHours / i.hltbMainHours),
+            label: HLTB_TIER_LABEL[shown.tier],
+            value: formatHours(shown.hours, locale),
+            progress: Math.min(1, playedHours / shown.hours),
         });
     } else {
-        chips.push({ key: 'hltb', label: 'HLTB main', value: '—' });
+        chips.push({ key: 'hltb', label: HLTB_TIER_LABEL[tier], value: '—' });
     }
     if (i.protonTier) chips.push(protonStat(i.protonTier));
     return orderBySlots(chips, i.slots);

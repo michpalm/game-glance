@@ -1,3 +1,5 @@
+import { featuredHltb, HLTB_TIER_LABEL } from './hltbTier';
+import type { Tier } from './progress';
 import type { HltbResult } from '../data/hltb';
 import { formatAchievements, formatHours, minutesToHours } from './format';
 import type { SizeStat } from './sizeStat';
@@ -28,6 +30,7 @@ export function cleanStats(
     size: SizeStat | null = null,
     slots: GameInfoSlots = DEFAULT_SLOTS,
     proton?: ProtonResult,
+    tier: Tier = 'main',
 ): CleanStat[] {
     const played = minutesToHours(game.playedMinutes);
     const stats: CleanStat[] = [];
@@ -38,12 +41,12 @@ export function cleanStats(
         stats.push({ key: 'achievements', label: tr('achievements'), value: formatAchievements(a), progress: Math.min(1, Math.max(0, a.achieved / a.total)) });
     }
     if (hltb === undefined) {
-        stats.push({ key: 'hltb', label: 'HLTB main', value: '…' });
+        stats.push({ key: 'hltb', label: HLTB_TIER_LABEL[tier], value: '…' });
     } else {
-        const main = hltb.status === 'found' ? hltb.times.main : null;
-        stats.push(main !== null && main > 0
-            ? { key: 'hltb', label: 'HLTB main', value: formatHours(main, locale), progress: Math.min(1, played / main) }
-            : { key: 'hltb', label: 'HLTB main', value: '—' });
+        const shown = featuredHltb(hltb.status === 'found' ? hltb.times : null, tier);
+        stats.push(shown
+            ? { key: 'hltb', label: HLTB_TIER_LABEL[shown.tier], value: formatHours(shown.hours, locale), progress: Math.min(1, played / shown.hours) }
+            : { key: 'hltb', label: HLTB_TIER_LABEL[tier], value: '—' });
     }
     if (proton?.status === 'found') stats.push(protonStat(proton.tier));
     return orderBySlots(stats, slots);
@@ -55,8 +58,8 @@ export function protonStat(tier: string): CleanStat & { tone: string } {
 }
 
 /** Home already has formatted achievement/size/ProtonDB chips; the other columns use the page's own data formatter. */
-export function homeCleanStats(chips: { key: string; label: string; value: string; progress?: number; tone?: string }[], playedMinutes: number, hltb: HltbResult | undefined, locale: string, size: SizeStat | null, slots: GameInfoSlots = DEFAULT_SLOTS): CleanStat[] {
-    const base = cleanStats({ playedMinutes, achievements: null }, hltb, locale, size, DEFAULT_SLOTS); // (default slots hold the three this builds; the user's slots order the result below)
+export function homeCleanStats(chips: { key: string; label: string; value: string; progress?: number; tone?: string }[], playedMinutes: number, hltb: HltbResult | undefined, locale: string, size: SizeStat | null, slots: GameInfoSlots = DEFAULT_SLOTS, tier: Tier = 'main'): CleanStat[] {
+    const base = cleanStats({ playedMinutes, achievements: null }, hltb, locale, size, DEFAULT_SLOTS, undefined, tier); // (default slots hold the three this builds; the user's slots order the result below)
     const extra = chips.filter((c) => c.key === 'achievements' || c.key === 'protondb' || (c.key === 'size' && !size)) as CleanStat[];
     return orderBySlots([...base, ...extra], slots);
 }

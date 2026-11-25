@@ -164,7 +164,7 @@ export function SpotlightHome() {
     const [restore] = useState(takeRestore);
     // Home is clean: the feed's tabs that are on (What's new, Friends, Recommended; settings feedTabs) are there (Down
     // reaches them) but stay out of sight until focus is in them. With none on Home has no feed.
-    const { homeStatusBar, gameLogo, titleSize, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, infoSlots: slots, storePill, familyPill, playerCountPill, accentMode, accentColor, coverCorners, coverShape } = useSettings();
+    const { homeStatusBar, gameLogo, titleSize, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, infoSlots: slots, storePill, familyPill, playerCountPill, accentMode, accentColor, coverCorners, coverShape, hltbTier } = useSettings();
     const titleK = titleScale(titleSize);
     const feedShown = useMemo(() => shownTabs(feedTabs), [feedTabs]);
     const hasFeed = feedShown.length > 0;
@@ -707,7 +707,7 @@ export function SpotlightHome() {
             </div>
             {/* The page's cards as the page draws them (its featured card too, from what Home knows; nothing featured: the info card alone, at its own width). */}
             {game && !cycle.holding && <div className="gh-normal-cards">
-                <InfoCardPanel prefix="gh-normal" stats={pageInfoStats(homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn, slots), slots)} description={data.description} />
+                <InfoCardPanel prefix="gh-normal" stats={pageInfoStats(homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn, slots, hltbTier), slots)} description={data.description} />
                 <FeaturedCard
                     prefix="gh-normal"
                     featured={slots.featured}
@@ -722,7 +722,7 @@ export function SpotlightHome() {
                     now={Math.floor(Date.now() / 1000)}
                 />
             </div>}
-            {game && !cycle.holding && <CleanInfoPanel className="gh-clean-info" prefix="gh-clean" stats={homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn, slots)} />}
+            {game && !cycle.holding && <CleanInfoPanel className="gh-clean-info" prefix="gh-clean" stats={homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn, slots, hltbTier)} />}
             {/* Open transition: the page cards' crisp ring, outside the scaled canvas so it is drawn as the page draws it (homeCss .gh-open-ring). */}
             <div className="gh-open-ring" data-i="0" />
             <div className="gh-open-ring" data-i="1" />

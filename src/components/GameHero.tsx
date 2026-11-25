@@ -352,7 +352,7 @@ function Hero({ overview, details, restyle, clean }: Props & { restyle: boolean;
                         {showPlayers && <PlayersPill count={players} locale={locale} className="gg-players" dotClassName="gg-players-dot" chart={playersChart} />}
                     </GameSourcePill>
                 )}
-                {cleanStyle && <CleanInfo game={game} hltb={hltb} locale={locale} size={size} slots={settings.infoSlots} proton={proton} />}
+                {cleanStyle && <CleanInfo game={game} hltb={hltb} locale={locale} size={size} slots={settings.infoSlots} proton={proton} tier={settings.hltbTier} />}
                 {/* Clean hides these two cards and shows .gg-clean-info instead. Leaving them mounted kept them in
                     Steam's focus tree at 0×0, so Up from Play landed there. Unmount them in that look. */}
                 {!cleanStyle && (
@@ -360,7 +360,7 @@ function Hero({ overview, details, restyle, clean }: Props & { restyle: boolean;
                         {/* A tap, a click or the controller's A opens what each card summarises (#24, cardActions), in the
                             restyled look (it lifts the cards over Steam's page panel; the plain look keeps 1.1.1's page). The
                             controller reaches them from the Play row (hooks/useCardNav), Left/Right between them. */}
-                        <InfoCard game={game} hltb={hltb} locale={locale} description={description} size={size} slots={settings.infoSlots} proton={proton} onPress={restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined} />
+                        <InfoCard game={game} hltb={hltb} locale={locale} description={description} size={size} slots={settings.infoSlots} proton={proton} tier={settings.hltbTier} onPress={restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined} />
                         {/* The featured stat's card (Game info setting): A opens what it shows (cardActions.featuredPress). */}
                         <FeaturedCard
                             featured={featured}

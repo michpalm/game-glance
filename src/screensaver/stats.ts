@@ -1,6 +1,7 @@
 import { formatAchievements, formatHours, minutesToHours } from '../logic/format';
 import { computeProgress, HltbTimes, Tier } from '../logic/progress';
 import { tr } from '../i18n/steamText';
+import { HLTB_TIER_LABEL } from '../logic/hltbTier';
 
 /** One stat of the screensaver's card: a label, its value and how far along (0..1) for its bar. */
 export interface ScreensaverStat {
@@ -10,7 +11,6 @@ export interface ScreensaverStat {
     progress?: number;
 }
 
-const TIER_LABEL: Record<Tier, string> = { main: 'HLTB main', mainExtras: 'HLTB + Extras', completionist: 'HLTB 100%' };
 const ORDER: Tier[] = ['main', 'mainExtras', 'completionist'];
 
 /**
@@ -29,7 +29,7 @@ export function screensaverStats(times: HltbTimes | null, playedMinutes: number,
                     : null;
         const goal = tier ? times[tier] : null;
         if (tier && goal !== null && goal > 0) {
-            stats.push({ key: 'hltb', label: TIER_LABEL[tier], value: formatHours(goal, locale), progress: Math.min(1, played / goal) });
+            stats.push({ key: 'hltb', label: HLTB_TIER_LABEL[tier], value: formatHours(goal, locale), progress: Math.min(1, played / goal) });
         }
     }
     if (achievements && achievements.total > 0) {

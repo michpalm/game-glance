@@ -6,6 +6,7 @@ import { PAGE_SHADINGS, PAGE_SHADING_COPY, PageShading } from '../home/pageShadi
 import { TITLE_SIZES, TITLE_SIZE_COPY, TitleSize } from '../home/titleSize';
 import { ACCENT_MODE_COPY, ACCENT_MODE_LABELS, ACCENT_SWATCHES, AccentMode } from '../home/accentChoice';
 import { ButtonItem, DropdownItem, Navigation, PanelSection, PanelSectionRow, TextField, ToggleField } from '@decky/ui';
+import type { Tier } from '../logic/progress';
 import { COVER_CORNERS, COVER_SHAPES, type CoverCorners, type CoverShape } from '../home/coverLook';
 import { ReactElement, useEffect, useMemo, useState } from 'react';
 import { cache, overrides } from '../data/cache';
@@ -23,7 +24,7 @@ import { tr } from '../i18n/steamText';
 import { previewScreensaver, screensaverAvailable } from '../screensaver/steamScreensaver';
 
 export function SettingsPanel() {
-    const { enabled, autoPreload, settingsPage, spotlightHome, wishlistDeals, cleanPage, infoSlots, homeStatusBar, homeExpandedControls, chromeEveryPage, profileStyle, statusAvatar, gameLogo, titleSize, accentMode, accentColor, storePill, familyPill, playerCountPill, homeRow, homeRowSort, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, screensaver, recommendedRow, coverShape, coverCorners } = useSettings();
+    const { enabled, autoPreload, settingsPage, spotlightHome, wishlistDeals, cleanPage, infoSlots, homeStatusBar, homeExpandedControls, chromeEveryPage, profileStyle, statusAvatar, gameLogo, titleSize, accentMode, accentColor, storePill, familyPill, playerCountPill, homeRow, homeRowSort, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, screensaver, recommendedRow, coverShape, coverCorners, hltbTier } = useSettings();
     // Read when the panel opens, so a collection made since shows up.
     const collections = useMemo(steamHomeCollections, []);
     const rowChosen = collections.some((c) => c.id === homeRow) ? homeRow : RECENT_ROW;
@@ -225,6 +226,18 @@ export function SettingsPanel() {
                                 />
                             </PanelSectionRow>
                         ))}
+                        {infoSlots.featured === 'hltb' && (
+                            <PanelSectionRow>
+                                <DropdownItem
+                                    label="HowLongToBeat time"
+                                    description="Which time the featured HowLongToBeat stat shows. A game without it shows the next it has."
+                                    menuLabel="HowLongToBeat time"
+                                    rgOptions={[{ data: 'main', label: 'Main' }, { data: 'mainExtras', label: 'Main + Extras' }, { data: 'completionist', label: '100%' }]}
+                                    selectedOption={hltbTier}
+                                    onChange={(option) => settings.setHltbTier(option.data as Tier)}
+                                />
+                            </PanelSectionRow>
+                        )}
                     </>
                 )}
                 {game ? (

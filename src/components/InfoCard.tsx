@@ -1,3 +1,4 @@
+import type { Tier } from '../logic/progress';
 import { GameInfo } from '../data/steam';
 import type { HltbResult } from '../data/hltb';
 import { cleanStats } from '../logic/cleanInfo';
@@ -19,13 +20,15 @@ interface Props {
     size?: SizeStat | null;
     slots: GameInfoSlots;
     proton: ProtonResult | undefined;
+    /** The HowLongToBeat time a HowLongToBeat stat shows (settings hltbTier). */
+    tier?: Tier;
     /** A tap on the card (#24, cardActions): the card responds and gives under the finger. */
     onPress?(card: HTMLElement): void;
 }
 
-export function InfoCard({ game, hltb, locale, description, size = null, slots, proton, onPress }: Props) {
+export function InfoCard({ game, hltb, locale, description, size = null, slots, proton, tier = 'main', onPress }: Props) {
     // The same stats as the Clean look (one builder), the three stat slots only: the featured stat has its own card.
-    const stats = pageInfoStats(cleanStats(game, hltb, locale, size, slots, proton), slots);
+    const stats = pageInfoStats(cleanStats(game, hltb, locale, size, slots, proton, tier), slots);
     return <InfoCardPanel stats={stats} description={description} onPress={onPress} />;
 }
 

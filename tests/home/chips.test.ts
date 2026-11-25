@@ -87,3 +87,13 @@ describe('gameChips: ordered by the slots', () => {
         expect(gameChips(base, NOW, 'en-US').map((c) => c.key)).toEqual(['played', 'achievements', 'hltb']);
     });
 });
+
+describe('the HowLongToBeat chip follows the chosen time (#97)', () => {
+    it('shows the chosen tier from the game\'s times, falling back when missing', () => {
+        const base = { playedMinutes: 600, achievements: null, lastPlayed: 0, hltbMainHours: 30, slots: DEFAULT_SLOTS };
+        const chip = (tier: any, times: any) => gameChips({ ...base, hltbTimes: times, hltbTier: tier }, 0, 'en').find(c => c.key === 'hltb');
+        expect(chip('completionist', { main: 30, mainExtras: 52, completionist: 86 })).toMatchObject({ label: 'HLTB 100%', progress: 10 / 86 });
+        expect(chip('completionist', { main: 30, mainExtras: null, completionist: null })).toMatchObject({ label: 'HLTB main' });
+        expect(chip('mainExtras', null)).toEqual({ key: 'hltb', label: 'HLTB + Extras', value: '—' });
+    });
+});

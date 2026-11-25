@@ -4,11 +4,12 @@ import { CleanStat, cleanStats } from '../logic/cleanInfo';
 import type { SizeStat } from '../logic/sizeStat';
 import type { GameInfoSlots } from '../logic/infoSlots';
 import type { ProtonResult } from '../data/protondb';
+import type { Tier } from '../logic/progress';
 import { ProtonMark } from '../home/ProtonMark';
 
 /** The Clean look's info card at the right of the Play row (styles in themeCss.buildCleanCss). */
-export function CleanInfo({ game, hltb, locale, size = null, slots, proton }: { game: GameInfo; hltb: HltbResult | undefined; locale: string; size?: SizeStat | null; slots: GameInfoSlots; proton: ProtonResult | undefined }) {
-    return <CleanInfoPanel stats={cleanStats(game, hltb, locale, size, slots, proton)} />;
+export function CleanInfo({ game, hltb, locale, size = null, slots, proton, tier = 'main' }: { game: GameInfo; hltb: HltbResult | undefined; locale: string; size?: SizeStat | null; slots: GameInfoSlots; proton: ProtonResult | undefined; tier?: Tier }) {
+    return <CleanInfoPanel stats={cleanStats(game, hltb, locale, size, slots, proton, tier)} />;
 }
 
 /** Identical content/layout for the page and Home's Clean opening card. */

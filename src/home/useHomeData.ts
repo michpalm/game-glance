@@ -688,7 +688,7 @@ function useFriendLastGames(raw: RawFriend[], enabled: boolean): LastGames {
  * `focusIndex` is the selected recents item (L1/R1, bumper navigation); an index past the end keeps the last game (the Library card).
  */
 export function useHomeData(focusIndex = 0): HomeData {
-    const { wishlistDeals, homeRow, homeRowSort, cleanPage, feedTabs, infoSlots, recommendedRow } = useSettings();
+    const { wishlistDeals, homeRow, homeRowSort, cleanPage, feedTabs, infoSlots, recommendedRow, hltbTier } = useSettings();
     const { games, collection: rowCollection, settled: recentsSettled } = useRowGames(homeRow, homeRowSort);
     const focused = games.length > 0 ? games[Math.min(Math.max(0, focusIndex), games.length - 1)] : null;
     const appId = focused?.appId ?? null;
@@ -794,12 +794,14 @@ export function useHomeData(focusIndex = 0): HomeData {
             achievements: info?.achievements ?? null,
             lastPlayed: merged.lastPlayed,
             hltbMainHours: hltb?.status === 'found' ? hltb.times.main : null,
+            hltbTimes: hltb?.status === 'found' ? hltb.times : null,
+            hltbTier,
             addedAt: isNew ? focused.addedAt : undefined,
             protonTier: proton?.status === 'found' ? proton.tier : null,
             slots: infoSlots,
         }, nowSeconds, locale), []);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [focused, info, hltb, proton, locale, launcher, detailsVersion, infoSlots]);
+    }, [focused, info, hltb, proton, locale, launcher, detailsVersion, infoSlots, hltbTier]);
     const featuredFacts = useMemo((): FeaturedFacts | null => {
         if (!focused || !info) return null;
         return guarded('featured facts', () => ({

@@ -94,13 +94,13 @@ describe('Game page', () => {
     it('shows the match card with its buttons', () => {
         const a = actions();
         const page = GamePage({ v: values(), a });
-        expect(ids(page)).toEqual(['gg:game-page:look', 'gg:game-page:slot:0', 'gg:game-page:slot:1', 'gg:game-page:slot:2', 'gg:game-page:slot:featured', 'gg:game-page:change', 'gg:game-page:open']);
+        expect(ids(page)).toEqual(['gg:game-page:look', 'gg:game-page:slot:0', 'gg:game-page:slot:1', 'gg:game-page:slot:2', 'gg:game-page:slot:featured', 'gg:game-page:hltbTier', 'gg:game-page:change', 'gg:game-page:open']);
         byId(page, 'gg:game-page:change').props.onAction();
         expect(a.changeMatch).toHaveBeenCalledTimes(1);
     });
     it('offers Remove override while one is set, and nothing to open without a match', () => {
         const v = values({ game: { name: 'X', match: 'Override: HowLongToBeat #5', matched: false, override: true } });
-        expect(ids(GamePage({ v, a: actions() }))).toEqual(['gg:game-page:look', 'gg:game-page:slot:0', 'gg:game-page:slot:1', 'gg:game-page:slot:2', 'gg:game-page:slot:featured', 'gg:game-page:change', 'gg:game-page:remove']);
+        expect(ids(GamePage({ v, a: actions() }))).toEqual(['gg:game-page:look', 'gg:game-page:slot:0', 'gg:game-page:slot:1', 'gg:game-page:slot:2', 'gg:game-page:slot:featured', 'gg:game-page:hltbTier', 'gg:game-page:change', 'gg:game-page:remove']);
     });
     it('asks for a game page first without a current game', () => {
         const nodes = tree(GamePage({ v: values({ game: null }), a: actions() }));
@@ -261,5 +261,20 @@ describe('Personalize', () => {
         expect(corners.props).toMatchObject({ label: 'Cover corners', description: 'How round the covers in the Home row are.', options: ['round', 'half', 'square'], labels: { round: 'Round', half: 'Half', square: 'Square' }, value: 'round' });
         corners.props.onSelect('half');
         expect(a.store.setCoverCorners).toHaveBeenCalledWith('half');
+    });
+});
+
+describe('HowLongToBeat time (#97)', () => {
+    it('offers the time while HowLongToBeat is featured, writing through the store', () => {
+        const a = actions();
+        const page = GamePage({ v: values(), a });
+        const row = byId(page, 'gg:game-page:hltbTier');
+        expect(row.props).toMatchObject({ label: 'HowLongToBeat time', options: ['main', 'mainExtras', 'completionist'], labels: { main: 'Main', mainExtras: 'Main + Extras', completionist: '100%' }, value: 'main' });
+        row.props.onSelect('completionist');
+        expect(a.store.setHltbTier).toHaveBeenCalledWith('completionist');
+    });
+    it('hides it when something else is featured', () => {
+        const v = values({ settings: { ...settings, infoSlots: { ...DEFAULT_SLOTS, featured: 'protondb' } } });
+        expect(ids(GamePage({ v, a: actions() }))).not.toContain('gg:game-page:hltbTier');
     });
 });
