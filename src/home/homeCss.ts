@@ -1,4 +1,5 @@
 import { HOME_BUTTON_GLASS } from '../styles/homeGlass';
+import { logoShadow } from '../styles/logoShadow';
 import { SCALE_UNIT_CSS } from '../styles/screenScale';
 import { DOWNLOAD_FILL_COLOR, DOWNLOAD_FILL_MS } from '../styles/downloadFill';
 import { GiveWay, giveWay, roomMissing } from './giveWay';
@@ -90,6 +91,8 @@ export const TITLE_BLOCK = {
     /** One row of chips: border 2 + padding 20 + label 12 + gap 4 + value 24 + gap 4 + bar 3. */
     chipRow: 69,
     actionsMargin: 8,
+    /** How far the logo, title and eyebrow sit above where 4.0 drew them (#98: the 3.6 room above Play); the actions stay put. */
+    logoLift: 25,
     button: 54,
     /** Room inside the title's clip for descenders and its text-shadow, cancelled by an equal negative margin. */
     titleBleed: 16,
@@ -123,10 +126,10 @@ export interface TitleBlockLayout {
 export function titleBlockLayout(lines: number): TitleBlockLayout {
     const t = TITLE_BLOCK;
     const n = Number.isFinite(lines) ? Math.min(t.maxTitleLines, Math.max(1, Math.round(lines))) : 1;
-    const slotTop = t.top + t.chipRow + t.gap;
+    const slotTop = t.top + t.chipRow + t.gap - t.logoLift;
     const slotBottom = slotTop + t.titleLines * t.titleSize;
     const eyebrowTop = slotBottom + t.gap;
-    const actionsTop = eyebrowTop + t.eyebrow + t.gap + t.actionsMargin;
+    const actionsTop = eyebrowTop + t.eyebrow + t.gap + t.actionsMargin + t.logoLift;
     const chipsTop = actionsTop + t.button - t.chipRow;
     return { slotTop, titleTop: slotBottom - n * t.titleSize, eyebrowTop, chipsTop, actionsTop, bottom: actionsTop + t.button };
 }
@@ -364,7 +367,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // title. Its size is GameTitle's inline area sizing (at most LOGO_BOX), the same as on the game page: no size here,
         // since every declaration of this sheet is !important and would override it.
         rule('.gh-logo', `display: block; flex: 0 0 auto; margin: 0; padding: 0;
-            object-fit: contain; object-position: left bottom; align-self: flex-start; filter: drop-shadow(0 4px 24px rgba(0,0,0,.45))`),
+            object-fit: contain; object-position: left bottom; align-self: flex-start; filter: ${logoShadow(px)}`),
         // One row of fixed height at the block's right end, its bottom level with the actions' (titleBlockLayout).
         rule('.gh-chips', `position: absolute; right: 0; top: ${+(titleBlockLayout(t.titleLines).chipsTop - titleBlockLayout(t.titleLines).slotTop).toFixed(2)}px; height: ${t.chipRow}px; display: flex; gap: ${PILL_CHIPS_GAP}px; flex-wrap: nowrap; align-items: stretch; margin: 0; padding: 0`),
         rule('.gh-chip', `display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; padding: 10px 14px; min-width: 104px; border-radius: var(--gh-r-card); ${GLASS}`),
@@ -408,7 +411,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         ...openingRules(),
         ...closingRules(),
         // Actions: Play pill 250x54 and three 54px circles, gap 12, margin-top 8.
-        rule('.gh-actions', `display: flex; gap: 12px; align-items: center; margin: ${t.actionsMargin}px 0 0 0; padding: 0`),
+        rule('.gh-actions', `display: flex; gap: 12px; align-items: center; margin: ${t.actionsMargin + t.logoLift}px 0 0 0; padding: 0`),
         rule('.gh-btn', `height: ${t.button}px; min-width: 0; margin: 0; padding: 0; border-radius: ${R_ACTION}px; display: flex; align-items: center; justify-content: center; gap: 12px;
             font-size: 19px; font-weight: ${HOME_BUTTON_GLASS.fontWeight}; line-height: 1; color: ${HOME_BUTTON_GLASS.color}; ${frostSurface(`${HOME_BUTTON_GLASS.blurPx}px`)}; border: 1px solid ${HOME_BUTTON_GLASS.borderColor};
             box-shadow: none; transform: none; outline: none; cursor: pointer;

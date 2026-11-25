@@ -1,4 +1,5 @@
 import { CONTROL_EDGE } from './tokens';
+import { logoShadow } from './logoShadow';
 import { PROTON_COLOURS, PROTON_TIERS } from '../logic/protonTier';
 import { DOWNLOAD_FILL_COLOR, DOWNLOAD_FILL_MS } from './downloadFill';
 import { hoverRing, MOUSE_ATTR, NOT_MOUSE } from '../home/mouseMode';
@@ -168,7 +169,7 @@ export const PAGE_LAYOUT = {
     /** The Clean look: the row ends max(bottom, minBelowRow px - (rowH - icon)) above the bottom; title and store pill gaps above the row. */
     clean: { bottom: 36, minBelowRow: 61, gap: 28, storeGap: 20 },
     /** The title block's bottom above the Play row (Spotlight look). */
-    titleGap: 36,
+    titleGap: 61,
     /**
      * infoW / hltbW: the cards' widest outer widths, sized to their content rather than the row (issue #53): HowLongToBeat fits
      * three 3-digit times (406 of its 420 content), the info card a little wider. Where the row has room to spare the art
@@ -983,7 +984,7 @@ function restyleRules({ header, details, root, play, shared }: ThemeClasses, lay
 
         // The logo option (components/GameTitle): the game's logo in the title's place, the same box as on Home (homeCss.LOGO_BOX).
         `.gg-logo { display: block; width: auto; height: auto; max-width: ${d(LOGO_BOX.width)}; max-height: ${d(LOGO_BOX.height)}; object-fit: contain; object-position: left bottom;
-            filter: drop-shadow(0 ${d(4)} ${d(24)} rgba(0, 0, 0, 0.45)); }`,
+            filter: ${logoShadow(d)}; }`,
 
         // Cards: grid 1.1fr / 1fr, gap 18; padding 20x24, radius 16, the handoff's glass (its ring 1 d unit, as Home's: see the
         // menu circles); its type sizes. Each card at most

@@ -1012,7 +1012,7 @@ describe('buildThemeCss restyle (Spotlight Home on)', () => {
         expect(title).toContain('-webkit-line-clamp: 3');
         // placed where the logo was (top 120 of 810), the logo and Steam's text title hidden in place
         expect(rulesFor(restyled, '.ad_Inner > .gg-titleblock')).toContain('position: absolute');
-        expect(rulesFor(restyled, '.ad_Inner > .gg-titleblock')).toContain('bottom: calc(100% - var(--gg-play-top) + calc(36 * var(--gg-d)))');
+        expect(rulesFor(restyled, '.ad_Inner > .gg-titleblock')).toContain('bottom: calc(100% - var(--gg-play-top) + calc(61 * var(--gg-d)))');
         // (only while our title is rendered, so a failed render never leaves the page without a title)
         expect(rulesFor(restyled, '.ad_Inner:has(> .gg-titleblock) .hd_Top .hd_TitleImg')).toContain('visibility: hidden');
         expect(rulesFor(restyled, '.ad_Inner:has(> .gg-titleblock) .hd_Top .hd_Svg')).toContain('visibility: hidden');
@@ -1133,7 +1133,7 @@ describe('buildThemeCss restyle (Spotlight Home on)', () => {
     it('the title block sits on the Play row on every screen: its bottom 36 above the row (the row-to-cards gap), so it grows upward', () => {
         const block = rulesFor(restyled, '.ad_Inner > .gg-titleblock');
         expect(block).toContain('top: auto !important');
-        expect(block).toContain('bottom: calc(100% - var(--gg-play-top) + calc(36 * var(--gg-d))) !important');
+        expect(block).toContain('bottom: calc(100% - var(--gg-play-top) + calc(61 * var(--gg-d))) !important');
         expect(block).toContain('transform: none !important');
         expect(block).toContain('z-index: 0');
         expect(restyled).not.toContain('top: calc(120 * var(--gg-d))');
@@ -1633,5 +1633,16 @@ describe('Title size (home/titleSize)', () => {
     it("the page's title multiplies its type size by the title-size variable", () => {
         const css = buildThemeCss(full, { restyle: true });
         expect(css).toMatch(new RegExp(`\\.gg-title \\{[^}]*font-size: calc\\(calc\\(${PAGE_TYPE.title.size} \\* var\\(--gg-d\\)\\) \\* var\\(${TITLE_SCALE_VAR}, 1\\)\\)`));
+    });
+});
+
+describe('logo (#98)', () => {
+    it('shadows the letters with the same three-part stack as Home, in page units', () => {
+        const logo = buildThemeCss(full, { restyle: true }).match(/\.gg-logo \{[^}]*\}/)![0];
+        expect(logo).toContain('filter: drop-shadow(0 calc(1.5 * var(--gg-d)) calc(1.5 * var(--gg-d)) rgba(0,0,0,.65)) drop-shadow(0 calc(1.5 * var(--gg-d)) calc(8 * var(--gg-d)) rgba(0,0,0,.55)) drop-shadow(0 0 calc(25 * var(--gg-d)) rgba(0,0,0,.4))');
+    });
+    it('lifts the title block 25 units further from the Play row in the Spotlight look; the Clean look keeps its gap', () => {
+        expect(PAGE_LAYOUT.titleGap).toBe(61);
+        expect(PAGE_LAYOUT.clean.gap).toBe(28);
     });
 });
