@@ -5,10 +5,10 @@ import type { HltbResult } from './hltb';
 import type { Settings } from './settings';
 
 /** Game Glance's settings grouped by the place they change, shared by our menu and Decky's panel. */
-export type CategoryId = 'home' | 'game-page' | 'status-bar' | 'menu' | 'screensaver' | 'general';
-export const CATEGORY_IDS: readonly CategoryId[] = ['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general'];
+export type CategoryId = 'home' | 'game-page' | 'status-bar' | 'menu' | 'screensaver' | 'general' | 'personalize';
+export const CATEGORY_IDS: readonly CategoryId[] = ['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general', 'personalize'];
 export const CATEGORY_LABELS: Record<CategoryId, string> = {
-    home: 'Home', 'game-page': 'Game page', 'status-bar': 'Status bar & footer', menu: 'Menu', screensaver: 'Screensaver', general: 'General',
+    home: 'Home', 'game-page': 'Game page', 'status-bar': 'Status bar & footer', menu: 'Menu', screensaver: 'Screensaver', general: 'General', personalize: 'Personalize',
 };
 
 export type HomeRow = 'spotlightHome' | 'gamesRow' | 'rowSort' | 'rowStyle' | 'grayUninstalled' | 'news' | 'friends' | 'recommended' | 'recommendedRow' | 'wishlistDeals';
@@ -61,7 +61,8 @@ export function categorySummary(id: CategoryId, s: Settings, c: SummaryContext):
         case 'screensaver':
             if (!c.screensaverAvailable) return 'Needs a newer Steam';
             return s.screensaver.enabled ? 'On' : 'Off';
-        case 'general': return 'Look, data and updates';
+        case 'general': return 'Data and updates';
+        case 'personalize': return 'Logo, title, color, art and covers';
     }
 }
 

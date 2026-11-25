@@ -15,8 +15,8 @@ const context: SummaryContext = { rowName: 'Recent games', screensaverAvailable:
 
 describe('categories', () => {
     it('lists the six categories in order with their labels', () => {
-        expect(CATEGORY_IDS).toEqual(['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general']);
-        expect(CATEGORY_IDS.map(id => CATEGORY_LABELS[id])).toEqual(['Home', 'Game page', 'Status bar & footer', 'Menu', 'Screensaver', 'General']);
+        expect(CATEGORY_IDS).toEqual(['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general', 'personalize']);
+        expect(CATEGORY_IDS.map(id => CATEGORY_LABELS[id])).toEqual(['Home', 'Game page', 'Status bar & footer', 'Menu', 'Screensaver', 'General', 'Personalize']);
     });
 });
 
@@ -71,7 +71,8 @@ describe('categorySummary', () => {
         expect(categorySummary('screensaver', { ...on, screensaver: { ...on.screensaver, enabled: true } }, context)).toBe('On');
         expect(categorySummary('screensaver', on, { ...context, screensaverAvailable: false })).toBe('Needs a newer Steam');
     });
-    it('summarises General', () => expect(categorySummary('general', on, context)).toBe('Look, data and updates'));
+    it('summarises General', () => expect(categorySummary('general', on, context)).toBe('Data and updates'));
+    it('summarises Personalize', () => expect(categorySummary('personalize', on, context)).toBe('Logo, title, color, art and covers'));
 });
 
 describe('matchLine', () => {

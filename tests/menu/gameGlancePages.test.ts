@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { CATEGORY_PAGES, GamePage, GeneralPage, HomePage, GameInfoPicker, HomeRowPicker, MenuPage, ScreensaverPage, StatusBarPage, VersionPicker } from '../../src/menu/components/GameGlancePages';
+import { CATEGORY_PAGES, GamePage, GeneralPage, PersonalizePage, HomePage, GameInfoPicker, HomeRowPicker, MenuPage, ScreensaverPage, StatusBarPage, VersionPicker } from '../../src/menu/components/GameGlancePages';
 import type { GgActions, GgValues } from '../../src/menu/components/gameGlanceTypes';
 import { DEFAULT_SLOTS } from '../../src/logic/infoSlots';
 import type { Settings } from '../../src/data/settings';
@@ -20,6 +20,7 @@ const settings: Settings = {
     feedTabs: { news: true, friends: true, recommended: true },
     infoSlots: DEFAULT_SLOTS,
     screensaver: { enabled: true, logo: true, statusBar: true, stats: false } as Settings['screensaver'],
+    coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu',
 };
 function values(change: Partial<GgValues> = {}): GgValues {
     return {
@@ -152,7 +153,7 @@ describe('Screensaver', () => {
 describe('General', () => {
     it('offers the player count pill after the Family Sharing pill, and writes it through the store', () => {
         const a = actions();
-        const row = byId(GeneralPage({ v: values(), a }), 'gg:general:playerCountPill');
+        const row = byId(PersonalizePage({ v: values(), a }), 'gg:personalize:playerCountPill');
         expect(row.props.label).toBe('Player count');
         expect(row.props.description).toBe('How many people are playing now, from Steam.');
         row.props.onChange(false);
@@ -160,7 +161,7 @@ describe('General', () => {
     });
     it('lists Game Glance, the look, data and updates', () => {
         const page = GeneralPage({ v: values(), a: actions() });
-        expect(ids(page)).toEqual(['gg:general:enabled', 'gg:general:libraryPage', 'gg:general:settingsPage', 'gg:general:gameLogo', 'gg:general:titleSize', 'gg:general:accentMode', 'gg:general:accentColor', 'gg:general:storePill', 'gg:general:familyPill', 'gg:general:playerCountPill', 'gg:general:heroFit', 'gg:general:pageShading', 'gg:general:autoPreload', 'gg:general:preload', 'gg:general:clearCache', 'gg:general:check', 'gg:general:versions']);
+        expect(ids(page)).toEqual(['gg:general:enabled', 'gg:general:libraryPage', 'gg:general:settingsPage', 'gg:general:autoPreload', 'gg:general:preload', 'gg:general:clearCache', 'gg:general:check', 'gg:general:versions']);
     });
     it('offers the update when one is available', () => {
         const a = actions();
@@ -209,7 +210,7 @@ describe('Choose version', () => {
 });
 
 it('maps every category to its page', () => {
-    expect(Object.keys(CATEGORY_PAGES)).toEqual(['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general']);
+    expect(Object.keys(CATEGORY_PAGES)).toEqual(['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general', 'personalize']);
 });
 
 describe('Game info slots', () => {
@@ -239,5 +240,26 @@ describe('Game info slots', () => {
         expect(ids(page)).toHaveLength(5);
         byId(page, 'gg:game-page:info:1:none').props.onAction();
         expect(a.store.setInfoSlot).toHaveBeenCalledWith(1, null);
+    });
+});
+
+describe('Personalize', () => {
+    it('holds the look options in order, under Game Glance', () => {
+        const page = PersonalizePage({ v: values(), a: actions() });
+        expect(ids(page)).toEqual(['gg:personalize:gameLogo', 'gg:personalize:titleSize', 'gg:personalize:accentMode', 'gg:personalize:accentColor', 'gg:personalize:coverShape', 'gg:personalize:coverCorners', 'gg:personalize:heroFit', 'gg:personalize:pageShading', 'gg:personalize:storePill', 'gg:personalize:familyPill', 'gg:personalize:playerCountPill']);
+        const crumb = tree(page).find(n => n.props.parent !== undefined)!;
+        expect(crumb.props).toMatchObject({ parent: 'Game Glance', title: 'Personalize' });
+    });
+    it('offers the cover shape and corners, writing through the store', () => {
+        const a = actions();
+        const page = PersonalizePage({ v: values(), a });
+        const shape = byId(page, 'gg:personalize:coverShape');
+        expect(shape.props).toMatchObject({ label: 'Cover shape', description: 'The shape of the covers in the Home row.', options: ['portrait', 'square'], labels: { portrait: 'Portrait', square: 'Square' }, value: 'portrait' });
+        shape.props.onSelect('square');
+        expect(a.store.setCoverShape).toHaveBeenCalledWith('square');
+        const corners = byId(page, 'gg:personalize:coverCorners');
+        expect(corners.props).toMatchObject({ label: 'Cover corners', description: 'How round the covers in the Home row are.', options: ['round', 'half', 'square'], labels: { round: 'Round', half: 'Half', square: 'Square' }, value: 'round' });
+        corners.props.onSelect('half');
+        expect(a.store.setCoverCorners).toHaveBeenCalledWith('half');
     });
 });

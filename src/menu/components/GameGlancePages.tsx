@@ -8,6 +8,7 @@ import { HERO_FIT_COPY, HERO_FIT_LABELS, HERO_FITS, type HeroFit } from '../../h
 import { RECOMMENDED_ROW_COPY, RECOMMENDED_ROW_LABELS, RECOMMENDED_ROWS, type RecommendedRow } from '../../home/recommendedRow';
 import { PAGE_SHADING_COPY, PAGE_SHADINGS, type PageShading } from '../../home/pageShading';
 import { TITLE_SIZE_COPY, TITLE_SIZES, type TitleSize } from '../../home/titleSize';
+import { COVER_CORNERS, COVER_SHAPES, type CoverCorners, type CoverShape } from '../../home/coverLook';
 import { ROW_STYLES, type RowStyle } from '../../home/recentsLayout';
 import { SLOT_INDEXES } from '../../logic/infoSlots';
 import { GAME_INFO_VIEW, HOME_ROW_VIEW, VERSIONS_VIEW } from '../views';
@@ -181,27 +182,6 @@ export function GeneralPage({ v, a }: PageProps) {
                 checked={false} disabled onChange={() => {}} />
             <ToggleRow id="gg:general:settingsPage" label="Settings page (in progress)" description="Game Glance's Settings in place of Steam's. Steam's pages stay one button away."
                 checked={s.settingsPage} onChange={value => a.run(a.store.setSettingsPage(value))} />
-            <h3>Look on Home and the game page</h3>
-            <ToggleRow id="gg:general:gameLogo" label="Game logo" description="The game's logo instead of its name. A game without one keeps its name."
-                checked={s.gameLogo} onChange={value => a.run(a.store.setGameLogo(value))} />
-            <SegmentRow<TitleSize> id="gg:general:titleSize" label="Title size" description={TITLE_SIZE_COPY[s.titleSize].description}
-                options={TITLE_SIZES} labels={{ small: TITLE_SIZE_COPY.small.label, medium: TITLE_SIZE_COPY.medium.label, large: TITLE_SIZE_COPY.large.label }}
-                value={s.titleSize} onSelect={value => a.run(a.store.setTitleSize(value))} />
-            <SegmentRow<AccentMode> id="gg:general:accentMode" label="Accent color" description={ACCENT_MODE_COPY[s.accentMode]}
-                options={['adaptive', 'custom']} labels={ACCENT_MODE_LABELS} value={s.accentMode} onSelect={value => a.run(a.store.setAccent({ accentMode: value }))} />
-            <ColorRow id="gg:general:accentColor" label={s.accentMode === 'custom' ? 'Your color' : 'Color when the art has none'} swatches={ACCENT_SWATCHES}
-                value={s.accentColor} onSelect={color => a.run(a.store.setAccent({ accentColor: color }))} />
-            <ToggleRow id="gg:general:storePill" label="Store pill" description="The game's store (Steam, GOG, Epic...) beside the Play row. Off also hides the store version choice it opens."
-                checked={s.storePill} onChange={value => a.run(a.store.setStorePill(value))} />
-            <ToggleRow id="gg:general:familyPill" label="Family Sharing pill" description="Whose library a shared game comes from. Off also hides the choice of copy it opens."
-                checked={s.familyPill} onChange={value => a.run(a.store.setFamilyPill(value))} />
-            <ToggleRow id="gg:general:playerCountPill" label="Player count" description="How many people are playing now, from Steam."
-                checked={s.playerCountPill} onChange={value => a.run(a.store.setPlayerCountPill(value))} />
-            <SegmentRow<HeroFit> id="gg:general:heroFit" label="Hero art" description={HERO_FIT_COPY[s.heroFit]} options={HERO_FITS}
-                labels={HERO_FIT_LABELS} value={s.heroFit} onSelect={value => a.run(a.store.setHeroFit(value))} />
-            <SegmentRow<PageShading> id="gg:general:pageShading" label="Page shading" description={PAGE_SHADING_COPY[s.pageShading].description}
-                options={PAGE_SHADINGS} labels={{ bottom: PAGE_SHADING_COPY.bottom.label, none: PAGE_SHADING_COPY.none.label }}
-                value={s.pageShading} onSelect={value => a.run(a.store.setPageShading(value))} />
             <h3>Data</h3>
             <ToggleRow id="gg:general:autoPreload" label="Pre-load new games automatically" description="Checks for new installs every 30 minutes and fetches their game info."
                 checked={s.autoPreload} onChange={value => a.run(a.store.setAutoPreload(value))} />
@@ -217,6 +197,41 @@ export function GeneralPage({ v, a }: PageProps) {
                 <MenuAction id="gg:general:check" disabled={v.update.checking} onAction={a.checkUpdate}>Check for updates</MenuAction>
                 <MenuAction id="gg:general:versions" onAction={() => a.open(VERSIONS_VIEW)}>Choose version</MenuAction>
             </Focusable>
+        </>)}
+        {error(v.error)}
+    </>;
+}
+
+/** Game Glance › Personalize: how Home and the game page look (moved out of General in 4.1, plus the Home row's covers). */
+export function PersonalizePage({ v, a }: PageProps) {
+    const s = v.settings;
+    return <>
+        <Crumb parent="Game Glance" title="Personalize" />
+        {rows(<>
+            <ToggleRow id="gg:personalize:gameLogo" label="Game logo" description="The game's logo instead of its name. A game without one keeps its name."
+                checked={s.gameLogo} onChange={value => a.run(a.store.setGameLogo(value))} />
+            <SegmentRow<TitleSize> id="gg:personalize:titleSize" label="Title size" description={TITLE_SIZE_COPY[s.titleSize].description}
+                options={TITLE_SIZES} labels={{ small: TITLE_SIZE_COPY.small.label, medium: TITLE_SIZE_COPY.medium.label, large: TITLE_SIZE_COPY.large.label }}
+                value={s.titleSize} onSelect={value => a.run(a.store.setTitleSize(value))} />
+            <SegmentRow<AccentMode> id="gg:personalize:accentMode" label="Accent color" description={ACCENT_MODE_COPY[s.accentMode]}
+                options={['adaptive', 'custom']} labels={ACCENT_MODE_LABELS} value={s.accentMode} onSelect={value => a.run(a.store.setAccent({ accentMode: value }))} />
+            <ColorRow id="gg:personalize:accentColor" label={s.accentMode === 'custom' ? 'Your color' : 'Color when the art has none'} swatches={ACCENT_SWATCHES}
+                value={s.accentColor} onSelect={color => a.run(a.store.setAccent({ accentColor: color }))} />
+            <SegmentRow<CoverShape> id="gg:personalize:coverShape" label="Cover shape" description="The shape of the covers in the Home row."
+                options={COVER_SHAPES} labels={{ portrait: 'Portrait', square: 'Square' }} value={s.coverShape} onSelect={value => a.run(a.store.setCoverShape(value))} />
+            <SegmentRow<CoverCorners> id="gg:personalize:coverCorners" label="Cover corners" description="How round the covers in the Home row are."
+                options={COVER_CORNERS} labels={{ round: 'Round', half: 'Half', square: 'Square' }} value={s.coverCorners} onSelect={value => a.run(a.store.setCoverCorners(value))} />
+            <SegmentRow<HeroFit> id="gg:personalize:heroFit" label="Hero art" description={HERO_FIT_COPY[s.heroFit]} options={HERO_FITS}
+                labels={HERO_FIT_LABELS} value={s.heroFit} onSelect={value => a.run(a.store.setHeroFit(value))} />
+            <SegmentRow<PageShading> id="gg:personalize:pageShading" label="Page shading" description={PAGE_SHADING_COPY[s.pageShading].description}
+                options={PAGE_SHADINGS} labels={{ bottom: PAGE_SHADING_COPY.bottom.label, none: PAGE_SHADING_COPY.none.label }}
+                value={s.pageShading} onSelect={value => a.run(a.store.setPageShading(value))} />
+            <ToggleRow id="gg:personalize:storePill" label="Store pill" description="The game's store (Steam, GOG, Epic...) beside the Play row. Off also hides the store version choice it opens."
+                checked={s.storePill} onChange={value => a.run(a.store.setStorePill(value))} />
+            <ToggleRow id="gg:personalize:familyPill" label="Family Sharing pill" description="Whose library a shared game comes from. Off also hides the choice of copy it opens."
+                checked={s.familyPill} onChange={value => a.run(a.store.setFamilyPill(value))} />
+            <ToggleRow id="gg:personalize:playerCountPill" label="Player count" description="How many people are playing now, from Steam."
+                checked={s.playerCountPill} onChange={value => a.run(a.store.setPlayerCountPill(value))} />
         </>)}
         {error(v.error)}
     </>;
@@ -244,5 +259,5 @@ export function VersionPicker({ v, a }: PageProps) {
 }
 
 export const CATEGORY_PAGES: Record<CategoryId, (props: PageProps) => ReactElement> = {
-    home: HomePage, 'game-page': GamePage, 'status-bar': StatusBarPage, menu: MenuPage, screensaver: ScreensaverPage, general: GeneralPage,
+    home: HomePage, 'game-page': GamePage, 'status-bar': StatusBarPage, menu: MenuPage, screensaver: ScreensaverPage, general: GeneralPage, personalize: PersonalizePage,
 };
