@@ -22,7 +22,7 @@ describe('categories', () => {
 
 describe('homeRows (a row shows while the row it depends on is on)', () => {
     it('lists every row in order with everything on and a collection row', () =>
-        expect(homeRows(on, true)).toEqual(['spotlightHome', 'gamesRow', 'rowSort', 'rowStyle', 'grayUninstalled', 'news', 'friends', 'recommended', 'recommendedRow', 'wishlistDeals']));
+        expect(homeRows(on, true)).toEqual(['spotlightHome', 'gamesRow', 'rowSort', 'rowStyle', 'grayUninstalled', 'homeBack', 'news', 'friends', 'recommended', 'recommendedRow', 'wishlistDeals']));
     it('has no sort for the recent games row', () => expect(homeRows(on, false)).not.toContain('rowSort'));
     it('shows only the main toggle with Spotlight Home off', () => expect(homeRows({ ...on, spotlightHome: false }, true)).toEqual(['spotlightHome']));
     it('hides wishlist deals with Recommended off', () =>

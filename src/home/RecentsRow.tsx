@@ -2,6 +2,7 @@ import { Focusable } from '@decky/ui';
 import type { GamepadEvent } from '@decky/ui';
 import { memo, MouseEvent, PointerEvent as ReactPointerEvent, Ref, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { browserStores, capsuleUrls, customArtVersion, customCapsuleUrls, heroUrls, landscapeUrls } from './artwork';
+import { type HomeBack, rowBackAction, rowCancelHandler } from './homeBack';
 import { knownSquare, measureFirst, rememberSquare, squareCover } from './coverLook';
 import { displayInfo } from './artShrink';
 import { ArtBox, cardBox } from './cardArt';
@@ -185,7 +186,7 @@ export interface RecentsRowNav {
  * browser's click) on another card selects it, on the selected card opens it (rowDrag.cardTap); a ghost selects its game. Rendered only with games. `geometry` is the card scale's sizes
  * (handheld or docked), the same SpotlightHome gives homeCss.
  */
-export function RecentsRow({ games, selected, geometry, nav, rowStyle = 'spotlight', viewport = 0, expand = true, snap = false, grayUninstalled = true, square = false }: { games: HomeGame[]; selected: number; geometry: RecentsGeometry; nav: RecentsRowNav; rowStyle?: RowStyle; viewport?: number; expand?: boolean; snap?: boolean; grayUninstalled?: boolean; square?: boolean }) {
+export function RecentsRow({ games, selected, geometry, nav, rowStyle = 'spotlight', viewport = 0, expand = true, snap = false, grayUninstalled = true, square = false, homeBack = 'menu' }: { games: HomeGame[]; selected: number; geometry: RecentsGeometry; nav: RecentsRowNav; rowStyle?: RowStyle; viewport?: number; expand?: boolean; snap?: boolean; grayUninstalled?: boolean; square?: boolean; homeBack?: HomeBack }) {
     const count = games.length;
     const at = clampFocus(count, selected);
     // Steam's style: the first game is the wide card and the selection moves to the middle (`viewport`); a fast run
@@ -239,10 +240,7 @@ export function RecentsRow({ games, selected, geometry, nav, rowStyle = 'spotlig
             onGamepadFocus={nav.onFocus}
             onButtonDown={nav.onButtonDown}
             onButtonUp={nav.onButtonUp}
-            onCancel={event => {
-                event.preventDefault();
-                event.stopPropagation();
-            }}
+            onCancel={rowCancelHandler(rowBackAction(homeBack, at), () => nav.onSelect(0))}
             onActivate={nav.onActivate}
             {...handlers}
             role="listbox"

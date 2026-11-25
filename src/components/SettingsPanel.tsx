@@ -7,6 +7,7 @@ import { TITLE_SIZES, TITLE_SIZE_COPY, TitleSize } from '../home/titleSize';
 import { ACCENT_MODE_COPY, ACCENT_MODE_LABELS, ACCENT_SWATCHES, AccentMode } from '../home/accentChoice';
 import { ButtonItem, DropdownItem, Navigation, PanelSection, PanelSectionRow, TextField, ToggleField } from '@decky/ui';
 import type { Tier } from '../logic/progress';
+import type { HomeBack } from '../home/homeBack';
 import { COVER_CORNERS, COVER_SHAPES, type CoverCorners, type CoverShape } from '../home/coverLook';
 import { ReactElement, useEffect, useMemo, useState } from 'react';
 import { cache, overrides } from '../data/cache';
@@ -24,7 +25,7 @@ import { tr } from '../i18n/steamText';
 import { previewScreensaver, screensaverAvailable } from '../screensaver/steamScreensaver';
 
 export function SettingsPanel() {
-    const { enabled, autoPreload, settingsPage, spotlightHome, wishlistDeals, cleanPage, infoSlots, homeStatusBar, homeExpandedControls, chromeEveryPage, profileStyle, statusAvatar, gameLogo, titleSize, accentMode, accentColor, storePill, familyPill, playerCountPill, homeRow, homeRowSort, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, screensaver, recommendedRow, coverShape, coverCorners, hltbTier } = useSettings();
+    const { enabled, autoPreload, settingsPage, spotlightHome, wishlistDeals, cleanPage, infoSlots, homeStatusBar, homeExpandedControls, chromeEveryPage, profileStyle, statusAvatar, gameLogo, titleSize, accentMode, accentColor, storePill, familyPill, playerCountPill, homeRow, homeRowSort, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, screensaver, recommendedRow, coverShape, coverCorners, hltbTier, homeBack } = useSettings();
     // Read when the panel opens, so a collection made since shows up.
     const collections = useMemo(steamHomeCollections, []);
     const rowChosen = collections.some((c) => c.id === homeRow) ? homeRow : RECENT_ROW;
@@ -105,6 +106,16 @@ export function SettingsPanel() {
                 description="Shows uninstalled Steam games in gray until selected. Turn off to keep their artwork in color."
                 checked={homeGrayUninstalled}
                 onChange={(value) => settings.setHomeGrayUninstalled(value)}
+            />
+        ),
+        homeBack: (
+            <DropdownItem
+                label="B on the games row"
+                description="Open menu: B opens the menu, as before 4.0. Go to first game: B jumps back to the start of the row."
+                menuLabel="B on the games row"
+                rgOptions={[{ data: 'menu', label: 'Open menu' }, { data: 'rowStart', label: 'Go to first game' }]}
+                selectedOption={homeBack}
+                onChange={(option) => settings.setHomeBack(option.data as HomeBack)}
             />
         ),
         recommendedRow: (

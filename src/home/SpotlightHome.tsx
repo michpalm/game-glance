@@ -164,7 +164,7 @@ export function SpotlightHome() {
     const [restore] = useState(takeRestore);
     // Home is clean: the feed's tabs that are on (What's new, Friends, Recommended; settings feedTabs) are there (Down
     // reaches them) but stay out of sight until focus is in them. With none on Home has no feed.
-    const { homeStatusBar, gameLogo, titleSize, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, infoSlots: slots, storePill, familyPill, playerCountPill, accentMode, accentColor, coverCorners, coverShape, hltbTier } = useSettings();
+    const { homeStatusBar, gameLogo, titleSize, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, infoSlots: slots, storePill, familyPill, playerCountPill, accentMode, accentColor, coverCorners, coverShape, hltbTier, homeBack } = useSettings();
     const titleK = titleScale(titleSize);
     const feedShown = useMemo(() => shownTabs(feedTabs), [feedTabs]);
     const hasFeed = feedShown.length > 0;
@@ -681,7 +681,7 @@ export function SpotlightHome() {
                                 {!onLibrary && pillSource && (
                                     <HomePills appId={game.appId} source={pillSource} family={family} count={copies.count} versions={versions} onFocus={onActionsFocus} onBack={focusGames} buttons={actionRowButtons} bare={!storePill} players={players} locale={data.locale} playersLimit={playersLimit} />
                                 )}
-                                <RecentsRow games={data.games} selected={focusIndex} geometry={geometry} nav={recentsNav} rowStyle={homeRowStyle} grayUninstalled={homeGrayUninstalled} square={coverShape === 'square'} viewport={rowViewport} expand={!cycle.narrow} snap={cycle.holding} />
+                                <RecentsRow games={data.games} selected={focusIndex} geometry={geometry} nav={recentsNav} rowStyle={homeRowStyle} grayUninstalled={homeGrayUninstalled} square={coverShape === 'square'} homeBack={homeBack} viewport={rowViewport} expand={!cycle.narrow} snap={cycle.holding} />
                                 {hasFeed && <FeedSheet
                                         data={data}
                                         tabs={feedShown}

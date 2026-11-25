@@ -10,6 +10,7 @@ import { PAGE_SHADING_COPY, PAGE_SHADINGS, type PageShading } from '../../home/p
 import { TITLE_SIZE_COPY, TITLE_SIZES, type TitleSize } from '../../home/titleSize';
 import { COVER_CORNERS, COVER_SHAPES, type CoverCorners, type CoverShape } from '../../home/coverLook';
 import type { Tier } from '../../logic/progress';
+import { HOME_BACKS, type HomeBack } from '../../home/homeBack';
 import { ROW_STYLES, type RowStyle } from '../../home/recentsLayout';
 import { SLOT_INDEXES } from '../../logic/infoSlots';
 import { GAME_INFO_VIEW, HOME_ROW_VIEW, VERSIONS_VIEW } from '../views';
@@ -43,6 +44,9 @@ export function HomePage({ v, a }: PageProps) {
             {has('grayUninstalled') && <ToggleRow id="gg:home:grayUninstalled" label="Gray out uninstalled games"
                 description="Shows uninstalled Steam games in gray until selected." checked={s.homeGrayUninstalled}
                 onChange={value => a.run(a.store.setHomeGrayUninstalled(value))} />}
+            {has('homeBack') && <SegmentRow<HomeBack> id="gg:home:homeBack" label="B on the games row"
+                description="Open menu: B opens the menu, as before 4.0. Go to first game: B jumps back to the start of the row."
+                options={HOME_BACKS} labels={{ menu: 'Open menu', rowStart: 'Go to first game' }} value={s.homeBack} onSelect={value => a.run(a.store.setHomeBack(value))} />}
             {has('news') && <h3>Feed</h3>}
             {has('news') && <ToggleRow id="gg:home:news" label="What's new" description="News and events from your games, and recently updated games."
                 checked={s.feedTabs.news} onChange={value => a.run(a.store.setFeedTab('news', value))} />}

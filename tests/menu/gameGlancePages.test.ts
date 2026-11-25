@@ -47,7 +47,7 @@ const byId = (node: ReactNode, id: string) => tree(node).find(n => n.props.id ==
 
 describe('Home', () => {
     it('shows every row with Spotlight Home on, in order', () => {
-        expect(ids(HomePage({ v: values(), a: actions() }))).toEqual(['gg:home:spotlightHome', 'gg:home:games', 'gg:home:rowStyle', 'gg:home:grayUninstalled', 'gg:home:news', 'gg:home:friends', 'gg:home:recommended', 'gg:home:recommendedRow', 'gg:home:wishlistDeals']);
+        expect(ids(HomePage({ v: values(), a: actions() }))).toEqual(['gg:home:spotlightHome', 'gg:home:games', 'gg:home:rowStyle', 'gg:home:grayUninstalled', 'gg:home:homeBack', 'gg:home:news', 'gg:home:friends', 'gg:home:recommended', 'gg:home:recommendedRow', 'gg:home:wishlistDeals']);
     });
     it('adds the sort for a collection row', () => {
         expect(ids(HomePage({ v: values({ collectionRow: true }), a: actions() }))).toContain('gg:home:sort');
@@ -276,5 +276,15 @@ describe('HowLongToBeat time (#97)', () => {
     it('hides it when something else is featured', () => {
         const v = values({ settings: { ...settings, infoSlots: { ...DEFAULT_SLOTS, featured: 'protondb' } } });
         expect(ids(GamePage({ v, a: actions() }))).not.toContain('gg:game-page:hltbTier');
+    });
+});
+
+describe('B on the games row (#93)', () => {
+    it('offers Open menu or Go to first game, writing through the store', () => {
+        const a = actions();
+        const row = byId(HomePage({ v: values(), a }), 'gg:home:homeBack');
+        expect(row.props).toMatchObject({ label: 'B on the games row', options: ['menu', 'rowStart'], labels: { menu: 'Open menu', rowStart: 'Go to first game' }, value: 'menu' });
+        row.props.onSelect('rowStart');
+        expect(a.store.setHomeBack).toHaveBeenCalledWith('rowStart');
     });
 });
