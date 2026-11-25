@@ -68,3 +68,12 @@ describe('mainStoryProgress (restyled page)', () => {
         expect(mainStoryProgress(3, { main: null, mainExtras: null, completionist: null })).toEqual({ kind: 'noTimes' });
     });
 });
+
+describe('tierOf', () => {
+    it('reads a tier; anything else is main', async () => {
+        const { tierOf } = await import('../../src/logic/progress');
+        expect(tierOf('mainExtras')).toBe('mainExtras');
+        expect(tierOf('completionist')).toBe('completionist');
+        for (const v of [undefined, '', 'Main', 3, null]) expect(tierOf(v)).toBe('main');
+    });
+});

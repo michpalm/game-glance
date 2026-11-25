@@ -8,6 +8,9 @@ import { RecommendedRow, recommendedRowOf } from '../home/recommendedRow';
 import { PageShading, pageShadingOf } from '../home/pageShading';
 import { RowStyle, rowStyleOf } from '../home/recentsLayout';
 import { TitleSize, titleSizeOf } from '../home/titleSize';
+import { CoverCorners, coverCornersOf, CoverShape, coverShapeOf } from '../home/coverLook';
+import { HomeBack, homeBackOf } from '../home/homeBack';
+import { Tier, tierOf } from '../logic/progress';
 import { AccentChoice, accentColorOf, AccentMode, accentModeOf } from '../home/accentChoice';
 import { DEFAULT_ACCENT } from '../home/accent';
 import { backendKv, KvBackend } from './kv';
@@ -48,12 +51,16 @@ export interface Settings {
     pageShading: PageShading; // the shading over the art on Home and the game page: 'bottom' (the bottom half) or 'none'
     feedTabs: FeedTabs; // Home's feed tabs shown (What's new, Friends, Recommended); a tab that is off loads nothing
     infoSlots: GameInfoSlots; // which stats Home's chips and the game page show, in what order; ProtonDB is asked only while it is in a slot
+    coverShape: CoverShape; // the Home row's covers: Steam's tall covers or squares (home/coverLook)
+    coverCorners: CoverCorners; // how round the Home row's covers are: 'round' (as always), 'half' or 'square'
+    hltbTier: Tier; // the HowLongToBeat time a featured HowLongToBeat stat shows (logic/hltbTier)
+    homeBack: HomeBack; // B on Home's games row: open the menu, or go to the first game (home/homeBack)
     screensaver: ScreensaverOptions; // Steam's screensaver drawn by Game Glance (screensaver/options)
     achievementPins: Record<string, number[]>; // the menu's Achievements page: per "<appId>:<setId>", pinned internal_keys, oldest first (menu/achievementPins)
 }
 
 const KEY = 'settings';
-const DEFAULTS: Settings = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, settingsPage: true, statusAvatar: false, gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: DEFAULT_ACCENT, storePill: true, familyPill: true, playerCountPill: true, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: FEED_TABS_DEFAULT, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext' };
+const DEFAULTS: Settings = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, settingsPage: true, statusAvatar: false, gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: DEFAULT_ACCENT, storePill: true, familyPill: true, playerCountPill: true, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: FEED_TABS_DEFAULT, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu' };
 
 export function createSettingsStore(kv: KvBackend) {
     let current: Settings = { ...DEFAULTS };
@@ -106,6 +113,10 @@ export function createSettingsStore(kv: KvBackend) {
                 infoSlots: infoSlotsOf(raw?.infoSlots),
                 screensaver: readScreensaverOptions(raw?.screensaver),
                 achievementPins: achievementPinsOf(raw?.achievementPins),
+                coverShape: coverShapeOf(raw?.coverShape),
+                coverCorners: coverCornersOf(raw?.coverCorners),
+                hltbTier: tierOf(raw?.hltbTier),
+                homeBack: homeBackOf(raw?.homeBack),
             };
             emit();
         },
@@ -249,6 +260,26 @@ export function createSettingsStore(kv: KvBackend) {
             current = { ...current, ...next };
             emit();
             await persist(next);
+        },
+        async setCoverShape(coverShape: CoverShape): Promise<void> {
+            current = { ...current, coverShape: coverShapeOf(coverShape) };
+            emit();
+            await persist({ coverShape: current.coverShape });
+        },
+        async setCoverCorners(coverCorners: CoverCorners): Promise<void> {
+            current = { ...current, coverCorners: coverCornersOf(coverCorners) };
+            emit();
+            await persist({ coverCorners: current.coverCorners });
+        },
+        async setHltbTier(hltbTier: Tier): Promise<void> {
+            current = { ...current, hltbTier: tierOf(hltbTier) };
+            emit();
+            await persist({ hltbTier: current.hltbTier });
+        },
+        async setHomeBack(homeBack: HomeBack): Promise<void> {
+            current = { ...current, homeBack: homeBackOf(homeBack) };
+            emit();
+            await persist({ homeBack: current.homeBack });
         },
         async setTitleSize(titleSize: TitleSize): Promise<void> {
             current = { ...current, titleSize: titleSizeOf(titleSize) };
