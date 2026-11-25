@@ -27,3 +27,53 @@ export const COVER_ROUND_VAR = '--gh-cover-round';
 export function coverRound(corners: CoverCorners): number {
     return COVER_CORNER_UNITS[corners] / COVER_CORNER_UNITS.round;
 }
+
+type Size = { width: number; height: number };
+
+/** Art counts as square within 3% of 1:1 (a SteamGridDB 1024 x 1024 grid, or close to it). */
+export function isSquareArt(natural: Size | null): boolean {
+    if (!natural || !(natural.width > 0) || !(natural.height > 0)) return false;
+    const ratio = natural.width / natural.height;
+    return ratio >= 0.97 && ratio <= 1.03;
+}
+
+export interface SquareCoverInput {
+    /** The game's custom (SteamGridDB) tall cover and its size; natural is null until loaded, or when it failed. */
+    custom: { url: string; natural: Size | null } | null;
+    landscape: string[];
+    portrait: string[];
+}
+
+/**
+ * A square cover's art: custom square art whole (Michael: never cut); otherwise the wide art's centre, otherwise the tall
+ * cover's centre; null with no art at all.
+ */
+export function squareCover(input: SquareCoverInput): { url: string; fit: 'whole' | 'crop' } | null {
+    if (input.custom && isSquareArt(input.custom.natural)) return { url: input.custom.url, fit: 'whole' };
+    const url = input.landscape[0] ?? input.portrait[0];
+    return url ? { url, fit: 'crop' } : null;
+}
+
+const squares = new Map<number, { version: number; square: boolean }>();
+
+/** Whether a game's custom cover was measured square, for this art version (Steam's rt_custom_image_mtime); undefined: not yet. */
+export function knownSquare(appId: number, version: number): boolean | undefined {
+    const known = squares.get(appId);
+    return known && known.version === version ? known.square : undefined;
+}
+
+export function rememberSquare(appId: number, version: number, square: boolean): void {
+    squares.set(appId, { version, square });
+}
+
+/** The first of `urls` that loads, with its size; null when none does. */
+export async function measureFirst(urls: string[], load: (url: string) => Promise<Size>): Promise<{ url: string; natural: Size } | null> {
+    for (const url of urls) {
+        try {
+            return { url, natural: await load(url) };
+        } catch {
+            // the other listed file, if any
+        }
+    }
+    return null;
+}

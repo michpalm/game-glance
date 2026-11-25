@@ -100,6 +100,11 @@ export function logoUrls(appId: number, stores: SteamStores): string[] {
     return [...new Set([...custom, ...toUrls(appId, [logo]), ...remote])];
 }
 
+/** Custom (SteamGridDB) portrait art only (`appStore.GetCustomVerticalCapsuleURLs`): [] without any. */
+export function customCapsuleUrls(appId: number, stores: SteamStores): string[] {
+    return listed(() => stores.customCapsule?.(appId));
+}
+
 /** Custom portrait art first (`appStore.GetCustomVerticalCapsuleURLs`: `/customimages/<id>p.jpg|.png`), then the assets. */
 export function capsuleUrls(appId: number, stores: SteamStores): string[] {
     const custom = listed(() => stores.customCapsule?.(appId));

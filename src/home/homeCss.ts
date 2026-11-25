@@ -507,6 +507,8 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // never hidden: loaded wide art is opaque and covers it; if every wide url fails, the portrait shows through.
         rule('.gh-cap-art', `position: absolute; inset: 0; background-size: cover; background-position: center 30%; background-repeat: no-repeat; animation: gh-fade-in ${CAP_ART_FADE_MS}ms ease both`),
         rule('.gh-cap-cover', `position: absolute; right: 0; top: 0; width: ${geo.capsuleW}px; height: 100%; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: 1`),
+        // Square covers (settings coverShape): the cover layer is as wide as the row is tall, its art centred.
+        rule('.gh-square .gh-cap-cover', `width: ${geo.capsuleH}px; background-position: center`),
         // "New" (a game new to the library) and "Demo" marks: small light pills at the top left, over the art; side by side
         // on the wide card, one under the other on a capsule.
         rule('.gh-cap-marks', `position: absolute; left: ${k(8)}px; top: ${k(8)}px; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: ${k(4)}px; pointer-events: none`),

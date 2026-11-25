@@ -31,3 +31,48 @@ describe('cover corners on Home', () => {
         expect(css.match(/--gh-cover-round/g)!.length).toBe(1);
     });
 });
+
+describe('square art', () => {
+    it('counts art within 3% of 1:1 as square', async () => {
+        const { isSquareArt } = await import('../../src/home/coverLook');
+        expect(isSquareArt({ width: 1024, height: 1024 })).toBe(true);
+        expect(isSquareArt({ width: 1000, height: 1030 })).toBe(true);
+        expect(isSquareArt({ width: 600, height: 900 })).toBe(false);
+        expect(isSquareArt({ width: 0, height: 0 })).toBe(false);
+        expect(isSquareArt(null)).toBe(false);
+    });
+    it('shows custom square art whole, else crops the wide art, else the tall cover', async () => {
+        const { squareCover } = await import('../../src/home/coverLook');
+        const landscape = ['/h.jpg'], portrait = ['/p.jpg'];
+        expect(squareCover({ custom: { url: '/c.png', natural: { width: 1024, height: 1024 } }, landscape, portrait })).toEqual({ url: '/c.png', fit: 'whole' });
+        expect(squareCover({ custom: { url: '/c.png', natural: { width: 600, height: 900 } }, landscape, portrait })).toEqual({ url: '/h.jpg', fit: 'crop' });
+        // RF2: a custom cover not loaded yet, or that failed, never blocks the cover
+        expect(squareCover({ custom: { url: '/c.png', natural: null }, landscape, portrait })).toEqual({ url: '/h.jpg', fit: 'crop' });
+        // RF1: no wide art at all still gives a square
+        expect(squareCover({ custom: null, landscape: [], portrait })).toEqual({ url: '/p.jpg', fit: 'crop' });
+        expect(squareCover({ custom: null, landscape: [], portrait: [] })).toBeNull();
+    });
+    it('remembers whether a game\'s custom cover is square, per art version', async () => {
+        const { knownSquare, rememberSquare } = await import('../../src/home/coverLook');
+        expect(knownSquare(7, 1)).toBeUndefined();
+        rememberSquare(7, 1, true);
+        expect(knownSquare(7, 1)).toBe(true);
+        expect(knownSquare(7, 2)).toBeUndefined();
+    });
+    it('sizes the cover layer square and centres it while Home shows square covers', async () => {
+        const { homeCss } = await import('../../src/home/homeCss');
+        const { recentsGeometry } = await import('../../src/home/recentsLayout');
+        const g = recentsGeometry(1.5);
+        expect(homeCss(1.5)).toContain(`.gh-square .gh-cap-cover { width: ${g.capsuleH}px !important;`);
+    });
+});
+
+describe('measuring the custom cover', () => {
+    it('measures the first file that loads (Steam lists a .jpg and a .png, one exists); none: null', async () => {
+        const { measureFirst } = await import('../../src/home/coverLook');
+        const load = (url: string) => url.endsWith('.png') ? Promise.resolve({ width: 1024, height: 1024 }) : Promise.reject(new Error('404'));
+        expect(await measureFirst(['/c.jpg', '/c.png'], load)).toEqual({ url: '/c.png', natural: { width: 1024, height: 1024 } });
+        expect(await measureFirst(['/c.jpg'], load)).toBeNull();
+        expect(await measureFirst([], load)).toBeNull();
+    });
+});
