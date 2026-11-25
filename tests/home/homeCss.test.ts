@@ -443,13 +443,13 @@ describe('homeCss', () => {
     it('homeCss sizes the recents row from the card scale: handheld x1.5 and docked x1.6', () => {
         const hand = homeCss(1.5);
         expect(hand).toMatch(/\.gh-recents\s*\{[^}]*top:\s*calc\(478px - var\(--gh-top\)\)\s*!important[^}]*height:\s*210px/);
-        expect(hand).toMatch(/\.gh-cap\s*\{[^}]*height:\s*210px\s*!important[^}]*border-radius:\s*12px/);
+        expect(hand).toMatch(/\.gh-cap\s*\{[^}]*height:\s*210px\s*!important[^}]*border-radius:\s*calc\(12px \* var\(--gh-cover-round, 1\)\)/);
         expect(hand).toMatch(/\.gh-cap-cover\s*\{[^}]*width:\s*140px/);
         expect(hand).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*box-shadow:0 14px 28px -12px rgba\(0,0,0,\.75\)/);
         expect(hand).toMatch(/\.gh-ghost-icon\s*\{[^}]*width:\s*54px/);
         const dock = homeCss(1.6);
         expect(dock).toMatch(/\.gh-recents\s*\{[^}]*top:\s*calc\(464px - var\(--gh-top\)\)\s*!important[^}]*height:\s*224px/);
-        expect(dock).toMatch(/\.gh-cap\s*\{[^}]*height:\s*224px\s*!important[^}]*border-radius:\s*12\.8px/);
+        expect(dock).toMatch(/\.gh-cap\s*\{[^}]*height:\s*224px\s*!important[^}]*border-radius:\s*calc\(12\.8px \* var\(--gh-cover-round, 1\)\)/);
         expect(dock).toMatch(/\.gh-cap-cover\s*\{[^}]*width:\s*149px/);
         expect(dock).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*box-shadow:0 14px 28px -12px rgba\(0,0,0,\.75\)/);
         expect(dock).toMatch(/\.gh-ghost-icon\s*\{[^}]*width:\s*57\.6px[^}]*font-size:\s*32px/);

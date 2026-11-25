@@ -19,3 +19,11 @@ export const COVER_CORNER_UNITS: Record<CoverCorners, number> = { round: 8, half
 export function coverCornersOf(value: unknown): CoverCorners {
     return value === 'half' || value === 'square' ? value : 'round';
 }
+
+/** The CSS custom property Home's row cards multiply their corner radius by (homeCss .gh-cap), set on .gh-root. */
+export const COVER_ROUND_VAR = '--gh-cover-round';
+
+/** The factor on the round corner: 1, 0.5 or 0. */
+export function coverRound(corners: CoverCorners): number {
+    return COVER_CORNER_UNITS[corners] / COVER_CORNER_UNITS.round;
+}

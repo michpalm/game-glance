@@ -16,3 +16,18 @@ describe('coverLook', () => {
         expect(COVER_CORNER_UNITS).toEqual({ round: 8, half: 4, square: 0 });
     });
 });
+
+describe('cover corners on Home', () => {
+    it('scales the round corner: whole, half, none', async () => {
+        const { coverRound, COVER_ROUND_VAR } = await import('../../src/home/coverLook');
+        expect(COVER_ROUND_VAR).toBe('--gh-cover-round');
+        expect([coverRound('round'), coverRound('half'), coverRound('square')]).toEqual([1, 0.5, 0]);
+    });
+    it('rounds every row card (covers, the wide card, the Library card) by the factor; nothing else uses it', async () => {
+        const { homeCss } = await import('../../src/home/homeCss');
+        const css = homeCss();
+        const cap = css.match(/\.gh-cap\s*\{[^}]*\}/)![0];
+        expect(cap).toMatch(/border-radius:\s*calc\([\d.]+px \* var\(--gh-cover-round, 1\)\)/);
+        expect(css.match(/--gh-cover-round/g)!.length).toBe(1);
+    });
+});
