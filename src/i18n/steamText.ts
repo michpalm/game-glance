@@ -103,6 +103,12 @@ export const PHRASES = {
     pause: p('GameAction_Pause', 'Pause'),
     update: p('Button_Update', 'Update'),
     download: p('GameAction_Download', 'Download'),
+    // Steam's Downloads page: its waiting sections and their button.
+    sectionScheduled: p('Downloads_Section_Scheduled', 'Scheduled'),
+    sectionUnscheduled: p('Downloads_Section_NotQueued', 'Unscheduled'),
+    scheduledFor: p('Downloads_ScheduledFor_Verbose', 'Scheduled for %1$s'),
+    downloadNow: p('Downloads_MoveToTop_Tooltip', 'Download now'),
+    retry: p('Downloads_Retry_Tooltip', 'Retry now'),
     installed: p('LibraryTab_Installed', 'Installed'),
     favorites: p('LibraryTab_Favorites', 'Favorites'),
     // A game borrowed from the user's Steam Families library (Steam's name for the feature).

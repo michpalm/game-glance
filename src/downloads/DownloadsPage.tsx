@@ -2,7 +2,9 @@ import { ConfirmModal, DialogButton, Focusable, Navigation, showModal } from '@d
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { browserStores, heroUrls, landscapeUrls, logoUrls } from '../home/artwork';
 import { takeSteamFocus } from '../home/steamFocus';
-import { downloadsView, graphPath, graphScale, type CompletedRow, type DownloadsInput, type DownloadsView, type QueueRow } from './downloadsModel';
+import { downloadsView, graphPath, graphScale, scheduledWhen, type CompletedRow, type DownloadsInput, type DownloadsView, type QueueRow, type WaitingRow } from './downloadsModel';
+import { tr } from '../i18n/steamText';
+import { prefers24Hour } from '../home/statusItems';
 import { downloadsStyles } from './downloadsStyles';
 import { createDownloadsBindings, type DownloadsBindings } from './steamDownloads';
 
@@ -18,6 +20,8 @@ interface ViewProps {
     onCurrent(): void;
     onQueue(row: QueueRow, button: 'a' | 'x' | 'y'): void;
     onCompleted(row: CompletedRow, button: 'a' | 'y'): void;
+    /** A scheduled or unscheduled update: A starts it now (Steam's Download now), Y removes a scheduled one. */
+    onWaiting?(row: WaitingRow, button: 'a' | 'y'): void;
     onBack(): void;
     onOptions(): void;
 }
@@ -55,6 +59,29 @@ function QueueRowView({ row, art, onQueue }: { row: QueueRow; art: string | null
     </Button>;
 }
 
+/** The line under a waiting update's name: its size, and when Steam will run a scheduled one. */
+function waitingLine(row: WaitingRow): string {
+    const g = globalThis as { LocalizationManager?: { GetPreferredLocales?(): string[] } };
+    let locale = 'en';
+    try { locale = g.LocalizationManager?.GetPreferredLocales?.()[0] ?? navigator.language ?? 'en'; } catch { /* English */ }
+    const when = row.at ? tr('scheduledFor', [scheduledWhen(row.at, locale, prefers24Hour(globalThis, undefined))]) : '';
+    return [row.line, when].filter(Boolean).join(' · ');
+}
+
+function WaitingRowView({ row, kind, art, onWaiting }: { row: WaitingRow; kind: 'scheduled' | 'unscheduled'; art: string | null; onWaiting: NonNullable<ViewProps['onWaiting']> }) {
+    const Button = DialogButton as unknown as AnyButton;
+    const buttons: Record<string, unknown> = { onClick: () => onWaiting(row, 'a'), onOKActionDescription: tr(row.error ? 'retry' : 'downloadNow') };
+    if (row.canRemove) Object.assign(buttons, { onOptionsButton: () => onWaiting(row, 'y'), onOptionsActionDescription: 'Remove' });
+    const line = waitingLine(row);
+    return <Button className="gg-dl-done" data-gg-focus={`downloads:${kind}:${row.appId}`} {...buttons}>
+        <Art src={art} />
+        <span className="gg-dl-text">
+            <span className="gg-dl-name">{row.name}</span>
+            {line && <span className="gg-dl-sub">{line}</span>}
+        </span>
+    </Button>;
+}
+
 function CompletedRowView({ row, art, onCompleted }: { row: CompletedRow; art: string | null; onCompleted: ViewProps['onCompleted'] }) {
     const Button = DialogButton as unknown as AnyButton;
     return <Button className="gg-dl-done" data-gg-focus={`downloads:done:${row.appId}`} onClick={() => onCompleted(row, 'a')} onOKActionDescription="Game page"
@@ -69,7 +96,7 @@ function CompletedRowView({ row, art, onCompleted }: { row: CompletedRow; art: s
 }
 
 /** Stateless: mock-up A2 with Completed. */
-export function DownloadsPageView({ view, art, hero, logo, onCurrent, onQueue, onCompleted, onBack, onOptions }: ViewProps) {
+export function DownloadsPageView({ view, art, hero, logo, onCurrent, onQueue, onCompleted, onWaiting = () => {}, onBack, onOptions }: ViewProps) {
     const Button = DialogButton as unknown as AnyButton;
     const { current, network } = view;
     const heroArt = current.appId ? hero(current.appId) : [];
@@ -128,9 +155,13 @@ export function DownloadsPageView({ view, art, hero, logo, onCurrent, onQueue, o
                     {view.queue.length > 0 && <p className="gg-dl-eyebrow">{`UP NEXT · ${view.queue.length}`}</p>}
                     <Focusable className="gg-dl-list" flow-children="column">
                         {view.queue.map(row => <QueueRowView key={row.appId} row={row} art={art(row.appId)} onQueue={onQueue} />)}
-                        {view.completed.length > 0 && <p className={`gg-dl-eyebrow${view.queue.length ? ' gg-dl-eyebrow-done' : ''}`}>COMPLETED</p>}
+                        {view.scheduled.length > 0 && <p className={`gg-dl-eyebrow${view.queue.length ? ' gg-dl-eyebrow-done' : ''}`}>{tr('sectionScheduled')}</p>}
+                        {view.scheduled.map(row => <WaitingRowView key={row.appId} row={row} kind="scheduled" art={art(row.appId)} onWaiting={onWaiting} />)}
+                        {view.unscheduled.length > 0 && <p className={`gg-dl-eyebrow${view.queue.length || view.scheduled.length ? ' gg-dl-eyebrow-done' : ''}`}>{tr('sectionUnscheduled')}</p>}
+                        {view.unscheduled.map(row => <WaitingRowView key={row.appId} row={row} kind="unscheduled" art={art(row.appId)} onWaiting={onWaiting} />)}
+                        {view.completed.length > 0 && <p className={`gg-dl-eyebrow${view.queue.length || view.scheduled.length || view.unscheduled.length ? ' gg-dl-eyebrow-done' : ''}`}>COMPLETED</p>}
                         {view.completed.map(row => <CompletedRowView key={row.appId} row={row} art={art(row.appId)} onCompleted={onCompleted} />)}
-                        {view.queue.length === 0 && view.completed.length === 0 && <p className="gg-dl-empty">No downloads queued.</p>}
+                        {view.queue.length === 0 && view.completed.length === 0 && view.scheduled.length === 0 && view.unscheduled.length === 0 && <p className="gg-dl-empty">No downloads queued.</p>}
                     </Focusable>
                 </div>
             </Focusable>
@@ -140,7 +171,7 @@ export function DownloadsPageView({ view, art, hero, logo, onCurrent, onQueue, o
 
 /** Steam's overview arrives about once a second: the page re-reads the store at that pace while it is open. */
 const TICK_MS = 1000;
-const EMPTY: DownloadsInput = { overview: null, queued: [], completed: [], history: [] };
+const EMPTY: DownloadsInput = { overview: null, queued: [], completed: [], history: [], scheduled: [], unscheduled: [] };
 
 let shared: DownloadsBindings | null = null;
 const steamGlobal = (name: string): unknown => (globalThis as Record<string, unknown>)[name];
@@ -158,7 +189,8 @@ const artOf = (appId: number) => { try { return landscapeUrls(appId, browserStor
 const heroOf = (appId: number) => { try { return heroUrls(appId, browserStores); } catch { return []; } };
 const logoOf = (appId: number) => { try { return logoUrls(appId, browserStores); } catch { return []; } };
 const focusKeys = (view: DownloadsView) => [...(view.current.action ? ['downloads:current'] : []),
-    ...view.queue.map(r => `downloads:queue:${r.appId}`), ...view.completed.map(r => `downloads:done:${r.appId}`)];
+    ...view.queue.map(r => `downloads:queue:${r.appId}`), ...view.scheduled.map(r => `downloads:scheduled:${r.appId}`),
+    ...view.unscheduled.map(r => `downloads:unscheduled:${r.appId}`), ...view.completed.map(r => `downloads:done:${r.appId}`)];
 
 function focusKey(root: ParentNode | null, key: string | null): boolean {
     const el = key ? root?.querySelector<HTMLElement>(`[data-gg-focus="${key}"]`) : null;
@@ -211,6 +243,10 @@ export function DownloadsPage({ bindings }: { bindings: DownloadsBindings }) {
         else if (button === 'x') act(bindings.moveUp(row.appId, row.queueIndex));
         else ask(row, () => act(bindings.remove(row.appId)));
     };
+    const onWaiting = (row: WaitingRow, button: 'a' | 'y') => {
+        if (button === 'a') act(bindings.resume(row.appId));
+        else if (row.canRemove) ask(row, () => act(bindings.remove(row.appId)));
+    };
     const onCompleted = (row: CompletedRow, button: 'a' | 'y') => {
         if (button === 'a') Navigation.Navigate(`/library/app/${row.appId}`);
         else act(bindings.remove(row.appId));
@@ -218,7 +254,7 @@ export function DownloadsPage({ bindings }: { bindings: DownloadsBindings }) {
     return <div ref={host} style={{ height: '100%' }} onFocus={event => {
         focused.current = (event.target as HTMLElement).closest?.('[data-gg-focus]')?.getAttribute('data-gg-focus') ?? null;
     }}>
-        <DownloadsPageView view={view} art={artOf} hero={heroOf} logo={logoOf} onCurrent={onCurrent} onQueue={onQueue} onCompleted={onCompleted}
+        <DownloadsPageView view={view} art={artOf} hero={heroOf} logo={logoOf} onCurrent={onCurrent} onQueue={onQueue} onCompleted={onCompleted} onWaiting={onWaiting}
             onBack={() => Navigation.NavigateBack()} onOptions={() => Navigation.Navigate('/settings/downloads')} />
     </div>;
 }

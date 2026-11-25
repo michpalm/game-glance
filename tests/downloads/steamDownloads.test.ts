@@ -15,7 +15,7 @@ describe('createDownloadsBindings', () => {
     it('reads Steam\'s overview, queue, completed transfers (its Downloads page\'s list, not the Home carousel\'s) and download (not upload) history', () => {
         const { bindings } = fakes();
         expect(bindings.available()).toBe(true);
-        expect(bindings.read()).toEqual({ overview: { update_appid: 7 }, queued: [{ appid: 7 }], completed: [{ appid: 8 }], history: [sample(1), sample(3)] });
+        expect(bindings.read()).toEqual({ overview: { update_appid: 7 }, queued: [{ appid: 7 }], completed: [{ appid: 8 }], history: [sample(1), sample(3)], scheduled: [], unscheduled: [] });
     });
     it('takes the local client\'s history when Steam keys it by client', () => {
         const { bindings } = fakes({ DownloadHistory: new Map([['0', [sample(4)]], ['99', [sample(5)]]]) });
@@ -42,5 +42,17 @@ describe('createDownloadsBindings', () => {
         downloads.RemoveFromDownloadList.mockImplementation(() => { throw new Error('no'); });
         expect(bindings.remove(5)).toBe(false);
         expect(createDownloadsBindings({}, { Downloads: {} }).pauseAll()).toBe(false);
+    });
+});
+
+describe('scheduled and unscheduled updates', () => {
+    it("reads Steam's two waiting lists, plain or per client (the beta's maps keyed '0')", () => {
+        const { bindings } = fakes({ ScheduledTransfers: [{ appid: 11 }], UnqueuedTransfers: [{ appid: 12 }] });
+        expect(bindings.read()).toMatchObject({ scheduled: [{ appid: 11 }], unscheduled: [{ appid: 12 }] });
+        const beta = fakes({ ScheduledTransfers: new Map([['0', [{ appid: 21 }]]]), UnqueuedTransfers: new Map([['0', [{ appid: 22 }]]]) }).bindings;
+        expect(beta.read()).toMatchObject({ scheduled: [{ appid: 21 }], unscheduled: [{ appid: 22 }] });
+    });
+    it('gives empty lists on a Steam without them', () => {
+        expect(fakes().bindings.read()).toMatchObject({ scheduled: [], unscheduled: [] });
     });
 });

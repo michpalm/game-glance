@@ -21,6 +21,7 @@ const view = (extra: Partial<DownloadsView> = {}): DownloadsView => ({
     queue: [{ appId: 20, name: 'Still Wakes the Deep', line: '120 MB of 12.0 GB', percent: 1, ratio: .01, tag: 'NEXT', queueIndex: 1, canMoveUp: false },
         { appId: 30, name: 'ROUTINE', line: '152 MB of 9.7 GB', percent: 2, ratio: .02, tag: 'PAUSED', queueIndex: 2, canMoveUp: true }],
     completed: [{ appId: 40, name: 'Batman', line: '7.6 GB · finished 12 min ago' }],
+    scheduled: [], unscheduled: [],
     ...extra,
 });
 const render = (v: DownloadsView, extra: Record<string, unknown> = {}) => DownloadsPageView({ view: v, art: () => null, hero: id => [`hero-${id}.jpg`], logo: id => [`logo-${id}.png`], onCurrent: () => {}, onQueue: () => {},
@@ -116,5 +117,32 @@ describe('DownloadsPageView', () => {
         root.props.onMenuButton();
         expect(onOptions).toHaveBeenCalled();
         expect(root.props.onCancelButton).toBe(onBack);
+    });
+});
+
+describe('waiting updates (Scheduled, Unscheduled)', () => {
+    const waiting = { scheduled: [{ appId: 50, name: 'Metro 2033 Redux', line: '1.2 GB', at: 1795700000, error: false, canRemove: true }],
+        unscheduled: [{ appId: 60, name: 'Mini Motorways', line: '84 MB', at: null, error: true, canRemove: false }] };
+    it("lists them between the queue and Completed under Steam's section names", () => {
+        const page = render(view(waiting));
+        const all = text(page);
+        expect(all.indexOf('Scheduled')).toBeGreaterThan(all.indexOf('Still Wakes the Deep'));
+        expect(all.indexOf('Unscheduled')).toBeGreaterThan(all.indexOf('Metro 2033 Redux'));
+        expect(all.indexOf('COMPLETED')).toBeGreaterThan(all.indexOf('Mini Motorways'));
+        expect(all).toContain('Scheduled for');
+    });
+    it('hides an empty section', () => {
+        expect(text(render(view({ scheduled: [], unscheduled: [] })))).not.toContain('Unscheduled');
+    });
+    it('offers Download now (Retry now after an error); Remove only on a scheduled one', () => {
+        const calls: unknown[] = [];
+        const page = render(view(waiting), { onWaiting: (row: any, button: string) => calls.push([row.appId, button]) });
+        const scheduled = focus(page, 'downloads:scheduled:50')!, unscheduled = focus(page, 'downloads:unscheduled:60')!;
+        expect(scheduled.props.onOKActionDescription).toBe('Download now');
+        expect(unscheduled.props.onOKActionDescription).toBe('Retry now');
+        expect(scheduled.props.onOptionsActionDescription).toBe('Remove');
+        expect(unscheduled.props.onOptionsButton).toBeUndefined();
+        scheduled.props.onClick(); scheduled.props.onOptionsButton(); unscheduled.props.onClick();
+        expect(calls).toEqual([[50, 'a'], [50, 'y'], [60, 'a']]);
     });
 });
