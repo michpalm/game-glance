@@ -1,5 +1,5 @@
 import { CSSProperties, HTMLAttributes, Key, ReactElement, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { avatarView, BatteryView, ControllerBatteryView, controllerItems, batteryColour, downloadStatus, statusAway, ConnectionKind, formatClock, msToNextMinute, PersonaDot, personaDot, prefers24Hour, readSelfPersona, SelfPersona, statusPlacement, statusScale } from './statusItems';
+import { avatarView, batteryText, BatteryView, showBatteryPercent, ControllerBatteryView, controllerItems, batteryColour, downloadStatus, statusAway, ConnectionKind, formatClock, msToNextMinute, PersonaDot, personaDot, prefers24Hour, readSelfPersona, SelfPersona, statusPlacement, statusScale } from './statusItems';
 import { COVER_CSS, useHideSteamBar } from './useHideSteamBar';
 import { startStatus, statusState, subscribeStatus } from './statusStore';
 import { acquireDownloads, activeDownload, subscribeDownloads } from './downloadStore';
@@ -211,7 +211,7 @@ export function StatusItems({percent,connection,controllers,battery,clock,avatar
                 )}
                 <ControllerItems controllers={controllers} controls={controls} />
                 {battery && (
-                    StatusCell({id:'battery',controls,className:`gh-status-item${battery.low?' gh-status-low':''}`,'aria-label':`${tr('battery',[battery.percent])}${battery.charging?`, ${tr('charging').toLowerCase()}`:''}`,children:[<BatteryIcon key="icon" battery={battery}/>,battery.percent,'%']})
+                    StatusCell({id:'battery',controls,className:`gh-status-item${battery.low?' gh-status-low':''}`,'aria-label':`${tr('battery',[battery.percent])}${battery.charging?`, ${tr('charging').toLowerCase()}`:''}`,children:[<BatteryIcon key="icon" battery={battery}/>,batteryText(battery.percent,showBatteryPercent())]})
                 )}
                 {StatusCell({id:'clock',controls,className:'gh-status-item',children:clock})}
                 {avatar && dot && (
