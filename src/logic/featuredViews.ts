@@ -3,6 +3,7 @@ import { ProtonTier } from './protonTier';
 import { formatLastPlayed } from '../home/recents';
 import { protonStat } from './cleanInfo';
 import { formatHours, minutesToHours } from './format';
+import { metacriticBand, metacriticVerdict, type MetacriticBand } from './metacritic';
 
 /** What a featured card (the game page's right-hand card, docs/superpowers/specs/2026-11-10-game-info-slots) draws. Pure. */
 export interface FeaturedView {
@@ -12,7 +13,9 @@ export interface FeaturedView {
      * The tile row: a picture (`src`: the latest unlock's, the game's icon) or ProtonDB's mark in a rating's colour
      * (`tone`), beside a label and the headline value (`accent`: in the game's accent, as HowLongToBeat's Main).
      */
-    icon?: { src?: string; tone?: ProtonTier; label: string; value: string; accent?: boolean };
+    icon?: { src?: string; tone?: ProtonTier | `mc-${MetacriticBand}`; label: string; value: string; accent?: boolean; score?: number };
+    /** Metacritic's library row (F3): one dot per scored game, lowest first, each in its band; `at` is this game's. */
+    dots?: { tones: Array<`mc-${MetacriticBand}`>; at: number };
     /** ProtonDB's scale under the tile row, worst first, with the rating's step lit (`at`: its index). */
     ladder?: { steps: readonly ProtonTier[]; at: number };
     bar: number | null;
@@ -181,3 +184,41 @@ export function steamCompatOf(overview: unknown, details: unknown, isShortcut: b
     const tool = field(details, 'strCompatToolDisplayName');
     return { deck: deck > 0 ? deck : null, tool: typeof tool === 'string' && tool.trim() !== '' ? tool.trim() : null };
 }
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+/** At most this many dots on the card; a bigger library is sampled evenly, the game's own dot always kept. */
+const MAX_DOTS = 60;
+
+/**
+ * Metacritic's featured card (F3, Michael's pick 2026-11-27): the score in a tile in its band's colour, Metacritic's verdict,
+ * and where the game ranks among your library's scored games (`library`: every scored game's score, Steam's own). Ties
+ * share a place; the game counts itself even when the list misses it.
+ */
+export function metacriticView(score: number | null | undefined, library: readonly number[]): FeaturedView {
+    const title = 'Metacritic';
+    if (typeof score !== 'number' || !(score >= 1 && score <= 100)) return emptyView(title, 'No Metacritic score on Steam');
+    const all = [...library];
+    if (!all.includes(score)) all.push(score);
+    const n = all.length;
+    const rank = 1 + all.filter((s) => s > score).length;
+    const value = n === 1 ? 'The only scored game in your library'
+        : n < 5 ? `${ordinal(rank)} of ${n} in your library`
+        : `Top ${Math.max(1, Math.ceil((rank / n) * 100))}% of your library`;
+    const sorted = [...all].sort((a, b) => a - b);
+    const mine = sorted.lastIndexOf(score);
+    let picks = sorted.map((_, i) => i);
+    if (n > MAX_DOTS) {
+        picks = Array.from({ length: MAX_DOTS }, (_, i) => Math.round((i * (n - 1)) / (MAX_DOTS - 1)));
+        let near = 0;
+        picks.forEach((p, i) => { if (Math.abs(p - mine) < Math.abs(picks[near] - mine)) near = i; });
+        picks[near] = mine;
+    }
+    const tones = picks.map((i) => `mc-${metacriticBand(sorted[i])}` as const);
+    return {
+        title, columns: [], bar: null,
+        icon: { score, tone: `mc-${metacriticBand(score)}`, label: metacriticVerdict(score), value },
+        dots: { tones, at: picks.indexOf(mine) },
+        caption: n >= 5 ? `Ranked among the ${n} games in your library with a score` : null,
+    };
+}
+

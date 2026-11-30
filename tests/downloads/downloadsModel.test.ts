@@ -123,3 +123,36 @@ describe('timeLeftText', () => {
         expect(timeLeftText(-1)).toBe('');
     });
 });
+
+describe('scheduled and unscheduled updates', () => {
+    it("keeps Steam's order, with the size, the scheduled time and whether it failed", () => {
+        const v = downloadsView(input({
+            scheduled: [item(10, { deferred_time: 1795700000 }), item(11, { deferred_time: 1795800000, update_result: 7 } as Partial<RawItem>)],
+            unscheduled: [item(20)],
+        }), name, NOW);
+        expect(v.scheduled).toEqual([
+            { appId: 10, name: 'Game 10', line: '1.0 GB', at: 1795700000, error: false, canRemove: true },
+            { appId: 11, name: 'Game 11', line: '1.0 GB', at: 1795800000, error: true, canRemove: true },
+        ]);
+        expect(v.unscheduled).toEqual([{ appId: 20, name: 'Game 20', line: '1.0 GB', at: null, error: false, canRemove: false }]);
+    });
+    it('never lists a game that is queued or finished', () => {
+        const v = downloadsView(input({ scheduled: [item(10, { deferred_time: 5, completed: true })], unscheduled: [item(20, { queue_index: 0 })] }), name, NOW);
+        expect([v.scheduled, v.unscheduled]).toEqual([[], []]);
+    });
+    it('has no waiting rows without the lists', () => {
+        const v = downloadsView(input({}), name, NOW);
+        expect([v.scheduled, v.unscheduled]).toEqual([[], []]);
+    });
+});
+
+describe('scheduledWhen', () => {
+    it('writes the date and time, 24-hour when asked', async () => {
+        const { scheduledWhen } = await import('../../src/downloads/downloadsModel');
+        const at = Date.UTC(2026, 10, 26, 2, 0) / 1000;
+        const when24 = scheduledWhen(at, 'en-GB', true, 'UTC');
+        expect(when24).toContain('26');
+        expect(when24).toContain('02:00');
+        expect(scheduledWhen(at, 'en-US', false, 'UTC')).toMatch(/2:00\s?AM/);
+    });
+});

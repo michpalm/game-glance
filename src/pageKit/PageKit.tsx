@@ -67,12 +67,25 @@ export function keepActiveTabInView(list: { scrollLeft: number; clientWidth: num
     else if (tab.offsetLeft + tab.offsetWidth > list.scrollLeft + list.clientWidth - EDGE) list.scrollLeft = tab.offsetLeft + tab.offsetWidth - list.clientWidth + EDGE;
 }
 
+/** Which ends of the tabs' row have more tabs past them (the row fades out there, pageKitStyles). Pure. */
+export function tabsOverflow(list: { scrollLeft: number; clientWidth: number; scrollWidth: number }): { left: boolean; right: boolean } {
+    return { left: list.scrollLeft > 1, right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1 };
+}
+function markOverflow(el: HTMLElement | null) {
+    if (!el) return;
+    try {
+        const more = tabsOverflow(el);
+        if (more.left) el.setAttribute('data-more-left', ''); else el.removeAttribute('data-more-left');
+        if (more.right) el.setAttribute('data-more-right', ''); else el.removeAttribute('data-more-right');
+    } catch { /* no fade */ }
+}
+
 /** A row of tabs between L1 and R1 glyphs, scrolling sideways when they don't fit; the shoulders move one tab. */
 export function Tabs({ tabs, active, onChange }: { tabs: KitTab[]; active: string; onChange(key: string): void }) {
     const onButtonDown = shoulderHandler(tabs.map(t => t.key), active, onChange);
     return <Area className="gg-pk-tabs" flow-children="row" onButtonDown={onButtonDown}>
         <span className="gg-pk-bumper" aria-hidden="true">L1</span>
-        <div className="gg-pk-tabs-list" ref={(el: HTMLDivElement | null) => keepActiveTabInView(el)}>
+        <div className="gg-pk-tabs-list" ref={(el: HTMLDivElement | null) => { keepActiveTabInView(el); markOverflow(el); }} onScroll={(e) => markOverflow(e.currentTarget)}>
             {tabs.map(t => <Button key={t.key} className="gg-pk-tab" aria-selected={t.key === active} data-gg-focus={`tab:${t.key}`}
                 onClick={() => onChange(t.key)}>{t.count === null ? t.label : `${t.label} · ${t.count}`}</Button>)}
         </div>

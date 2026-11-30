@@ -6,7 +6,8 @@ import type { DeviceChoice, DevicePicker } from '../steam/quickSettings';
 import { MenuPicker } from './MenuPicker';
 import { MenuAction } from './MenuAction';
 import { wifiSummary, type WifiBindings } from '../steam/wifi';
-import { WIFI_ROW } from '../views';
+import { bluetoothSummary, type BluetoothBindings } from '../steam/bluetooth';
+import { BLUETOOTH_ROW, WIFI_ROW } from '../views';
 import { installPageScroll, QUICK_FOCUSABLES } from '../socialScroll';
 const LABELS:Record<string,string>={volume:'Volume',microphone:'Microphone',brightness:'Brightness',wifi:'Wi-Fi',bluetooth:'Bluetooth',airplane:'Airplane mode',night:'Night mode','ui-scale':'Automatically scale UI','friends-dnd':'Do not disturb'};
 const ICONS: Record<string, typeof LuWifi> = { volume: LuVolume2, microphone: LuMic, brightness: LuSun, wifi: LuWifi, bluetooth: LuBluetooth, airplane: LuPlane, night: LuMoon, 'ui-scale': LuMonitor, 'friends-dnd': LuBellOff };
@@ -44,16 +45,29 @@ export function WifiRow({wifi,openWifi}:{wifi:WifiBindings;openWifi():void}) {
     const snapshot=useSyncExternalStore(wifi.subscribe,wifi.read);
     return <WifiRowView summary={wifiSummary(snapshot)} openWifi={openWifi}/>;
 }
+/** Bluetooth as a row you step into, like Wi-Fi: what is connected, and a chevron (2026-11-27). */
+export function BluetoothRowView({summary,openBluetooth}:{summary:string;openBluetooth():void}) {
+    return <MenuAction id={BLUETOOTH_ROW} className="gg-menu-setting gg-menu-setting-step" onAction={openBluetooth}>
+        <span className="gg-menu-setting-label"><LuBluetooth aria-hidden="true" /><span className="gg-menu-setting-step-text"><span>{LABELS.bluetooth}</span><span className="gg-menu-setting-step-state">{summary}</span></span></span>
+        <LuChevronRight aria-hidden="true" />
+    </MenuAction>;
+}
+export function BluetoothRow({bluetooth,openBluetooth}:{bluetooth:BluetoothBindings;openBluetooth():void}) {
+    const snapshot=useSyncExternalStore(bluetooth.subscribe,bluetooth.read);
+    return <BluetoothRowView summary={bluetoothSummary(snapshot)} openBluetooth={openBluetooth}/>;
+}
 /** The panel scrolls so Brightness shows the heading and the last toggle the bottom (as the settings pages, socialScroll). */
 const keepQuickScroll = (heading: HTMLHeadingElement | null) => {
     const panel = heading?.closest<HTMLElement>('.gg-menu-panel');
     return panel ? installPageScroll(panel, QUICK_FOCUSABLES) : undefined;
 };
-export function QuickSettingsPanel({controls,devices,wifi,openWifi}:{controls:Record<string,SettingAdapter<number|boolean>>;devices?:{output:DevicePicker;input:DevicePicker};wifi?:WifiBindings;openWifi?():void}) {
+export function QuickSettingsPanel({controls,devices,wifi,openWifi,bluetooth,openBluetooth}:{controls:Record<string,SettingAdapter<number|boolean>>;devices?:{output:DevicePicker;input:DevicePicker};wifi?:WifiBindings;openWifi?():void;bluetooth?:BluetoothBindings;openBluetooth?():void}) {
     const rows=(ids:string[])=>ids.filter(id=>controls[id]).map(id=><Control key={id} id={id} adapter={controls[id]}/>);
     // Steam's network store decides once per render: without it the row stays today's switch.
     const wifiPage=!!wifi&&!!openWifi&&wifi.read().available;
+    // Steam's Bluetooth service found: Bluetooth is a page too (its switch moves inside); without it, today's switch.
+    const bluetoothPage=!!bluetooth&&!!openBluetooth;
     return <><h2 ref={keepQuickScroll}>Quick settings</h2><Focusable className="gg-menu-quick-sliders" flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.MAINTAIN_X}>{rows(['brightness','volume','microphone'])}{devices&&controls.volume&&<DeviceRow id="quick:output" label="Output" picker={devices.output}/>}{devices&&controls.microphone&&<DeviceRow id="quick:input" label="Input" picker={devices.input}/>}</Focusable>
-        <Focusable className="gg-menu-switches" flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.MAINTAIN_X}>{wifiPage?[<WifiRow key="wifi" wifi={wifi!} openWifi={openWifi!}/>,...rows(['bluetooth','airplane','night','ui-scale','friends-dnd'])]:rows(['wifi','bluetooth','airplane','night','ui-scale','friends-dnd'])}</Focusable>
+        <Focusable className="gg-menu-switches" flow-children="grid" navEntryPreferPosition={NavEntryPositionPreferences.MAINTAIN_X}>{[...(wifiPage?[<WifiRow key="wifi" wifi={wifi!} openWifi={openWifi!}/>]:rows(['wifi'])),...(bluetoothPage?[<BluetoothRow key="bluetooth" bluetooth={bluetooth!} openBluetooth={openBluetooth!}/>]:rows(['bluetooth'])),...rows(['airplane','night','ui-scale','friends-dnd'])]}</Focusable>
         </>;
 }

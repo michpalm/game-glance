@@ -17,7 +17,7 @@ export interface DownloadsBindings {
 
 const LOCAL_CLIENT = '0';
 type Calls = Partial<Record<'SetQueueIndex' | 'ResumeAppUpdate' | 'RemoveFromDownloadList' | 'EnableAllDownloads', (...args: unknown[]) => unknown>>;
-type Store = { LocalDownloadOverview?: unknown; QueuedTransfers?: unknown; CompletedTransfers?: unknown; DownloadHistory?: unknown };
+type Store = { LocalDownloadOverview?: unknown; QueuedTransfers?: unknown; CompletedTransfers?: unknown; DownloadHistory?: unknown; ScheduledTransfers?: unknown; UnqueuedTransfers?: unknown };
 
 /** MobX arrays and maps copied to plain arrays; a map keyed by client gives the local client's entry. */
 function items<T>(value: unknown): T[] {
@@ -50,6 +50,8 @@ export function createDownloadsBindings(store: unknown, client: unknown): Downlo
                     overview: overview && typeof overview === 'object' ? overview as RawOverview : null,
                     queued: items<RawItem>(s.QueuedTransfers),
                     completed: items<RawItem>(s.CompletedTransfers),
+                    scheduled: items<RawItem>(s.ScheduledTransfers),
+                    unscheduled: items<RawItem>(s.UnqueuedTransfers),
                     history: items<RawSample>(s.DownloadHistory).filter(sample => sample?.is_upload !== true),
                 };
             } catch {

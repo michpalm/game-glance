@@ -288,3 +288,25 @@ describe('controllerItems', () => {
         expect(controllerItems([])).toEqual({ shown: [], more: 0 });
     });
 });
+
+describe('battery percentage follows Steam (#96)', () => {
+    it("reads Steam's Show battery percentage", async () => {
+        const { showBatteryPercent } = await import('../../src/home/statusItems');
+        const store = (value: unknown) => ({ m_BatteryPreferences: { m_currentValue: { bShowBatteryPercentage: value } } });
+        expect(showBatteryPercent(store(false))).toBe(false);
+        expect(showBatteryPercent(store(true))).toBe(true);
+    });
+    it('shows the percentage when the setting cannot be read (RF4)', async () => {
+        const { showBatteryPercent } = await import('../../src/home/statusItems');
+        expect(showBatteryPercent({})).toBe(true);
+        expect(showBatteryPercent(undefined)).toBe(true);
+        expect(showBatteryPercent({ m_BatteryPreferences: { m_currentValue: { bShowBatteryPercentage: 'yes' } } })).toBe(true);
+        const throwing = { get m_BatteryPreferences() { throw new Error('gone'); } };
+        expect(showBatteryPercent(throwing)).toBe(true);
+    });
+    it('draws the number only when shown', async () => {
+        const { batteryText } = await import('../../src/home/statusItems');
+        expect(batteryText(83, true)).toBe('83%');
+        expect(batteryText(83, false)).toBeNull();
+    });
+});

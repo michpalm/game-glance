@@ -1,4 +1,4 @@
-import { findModuleExport } from '@decky/ui';
+import { findSteamExport as findModuleExport } from '../../steam/lookup';
 import { mapFriends, readFriends, type RawFriend } from '../../home/friends';
 import type { Stop } from '../model';
 import type { ChatMessage, ChatSession, SocialBindings, SocialContext } from './social';

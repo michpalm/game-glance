@@ -1,3 +1,4 @@
+import { metacriticScore } from '../logic/metacritic';
 import { LOG_PREFIX } from '../constants';
 import type { LibCollection, LibGame, LibrarySnapshot } from './libraryModel';
 
@@ -42,6 +43,7 @@ export function createLibraryBindings(collectionStore: unknown, _appStore: unkno
                     appId, name: typeof o.display_name === 'string' && o.display_name ? o.display_name : `App ${appId}`,
                     playedMin: num(o.minutes_playtime_forever), lastPlayed: num(o.rt_last_time_played), sizeBytes: num(o.size_on_disk),
                     installed: local.has(appId), shortcut: num(o.app_type) === SHORTCUT_APP_TYPE,
+                    ...(metacriticScore(o) !== null ? { metacritic: metacriticScore(o)! } : {}),
                 });
             }
             // Only games the snapshot lists: a collection's soundtracks, tools and hidden games are not its tab's games.

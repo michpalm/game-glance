@@ -44,7 +44,7 @@ import { useOpenArrival } from '../hooks/useOpenArrival';
 import { openPending } from '../data/openIntent';
 import { knownDescription, peekHltb, rememberDescription, rememberHltb } from '../home/warmup';
 import { accentMemo, knownAccent } from '../home/accentMemo';
-import { accentCss, arrivingCss, cleanCss, downloadCss, installSizeCss, launchArtHost, launchCss, launchSelectors, pageHeroImage, ringCss, themeCss, unifideckCss } from '../styles/theme';
+import { accentCss, arrivingCss, cleanCss, downloadCss, fillMissingThemeClasses, fillMissingTransition, installSizeCss, launchArtHost, launchCss, launchSelectors, pageHeroImage, ringCss, themeCss, unifideckCss } from '../styles/theme';
 import { EXPANDED_MASK, HeroFit, STANDARD_HERO_ASPECT, fitMask, overFill, windowAspect } from '../home/heroFit';
 import { installMouseMode } from '../home/mouseMode';
 import { installCalmFilter } from '../styles/tokens';
@@ -68,6 +68,7 @@ import { featuredPress, openGameInfoTab } from './cardActions';
 /** A canvas length in the restyled page's scale unit (themeCss: --gg-d). */
 const pageUnit = (n: number) => `calc(${n} * var(--gg-d))`;
 import { tr } from '../i18n/steamText';
+import { libraryMetacriticScores } from '../logic/metacritic';
 
 interface Props {
     overview: unknown;
@@ -250,6 +251,15 @@ function Hero({ overview, details, restyle, clean }: Props & { restyle: boolean;
     const heroRef = useRef<HTMLDivElement>(null);
     const [pageDoc, setPageDoc] = useState<Document | null>(null);
     useEffect(() => setPageDoc(heroRef.current?.ownerDocument ?? null), [game.appId]);
+    // Steam's beta names no list for its page backdrop: once the page is up, it is found there and the theme redrawn (spec
+    // 2026-11-24-steam-beta-compat). Never on stable.
+    const [, setThemeFilled] = useState(0);
+    useEffect(() => {
+        const filled = pageDoc ? fillMissingThemeClasses(pageDoc) : false;
+        // Its page fade too, so the way back to Home is not a fade to black (fillMissingTransition).
+        const named = fillMissingTransition(heroRef.current);
+        if (filled || named) setThemeFilled(n => n + 1);
+    }, [pageDoc]);
     // Hover looks follow a mouse (home/mouseMode), here as on Home.
     useEffect(() => (pageDoc ? installMouseMode(pageDoc) : undefined), [pageDoc]);
     // The frost's calm filter (VDL Section 7); nothing while CALM_IN_CSS is off.
@@ -352,7 +362,7 @@ function Hero({ overview, details, restyle, clean }: Props & { restyle: boolean;
                         {showPlayers && <PlayersPill count={players} locale={locale} className="gg-players" dotClassName="gg-players-dot" chart={playersChart} />}
                     </GameSourcePill>
                 )}
-                {cleanStyle && <CleanInfo game={game} hltb={hltb} locale={locale} size={size} slots={settings.infoSlots} proton={proton} />}
+                {cleanStyle && <CleanInfo game={game} hltb={hltb} locale={locale} size={size} slots={settings.infoSlots} proton={proton} tier={settings.hltbTier} />}
                 {/* Clean hides these two cards and shows .gg-clean-info instead. Leaving them mounted kept them in
                     Steam's focus tree at 0×0, so Up from Play landed there. Unmount them in that look. */}
                 {!cleanStyle && (
@@ -360,7 +370,7 @@ function Hero({ overview, details, restyle, clean }: Props & { restyle: boolean;
                         {/* A tap, a click or the controller's A opens what each card summarises (#24, cardActions), in the
                             restyled look (it lifts the cards over Steam's page panel; the plain look keeps 1.1.1's page). The
                             controller reaches them from the Play row (hooks/useCardNav), Left/Right between them. */}
-                        <InfoCard game={game} hltb={hltb} locale={locale} description={description} size={size} slots={settings.infoSlots} proton={proton} onPress={restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined} />
+                        <InfoCard game={game} hltb={hltb} locale={locale} description={description} size={size} slots={settings.infoSlots} proton={proton} tier={settings.hltbTier} onPress={restyle ? (card) => openGameInfoTab(card.ownerDocument) : undefined} />
                         {/* The featured stat's card (Game info setting): A opens what it shows (cardActions.featuredPress). */}
                         <FeaturedCard
                             featured={featured}
@@ -373,6 +383,7 @@ function Hero({ overview, details, restyle, clean }: Props & { restyle: boolean;
                             achievements={knownAchievementFacts(game.appId, pageAchievementFacts(details, game.isShortcut))}
                             playTime={playFactsOf(game.appId, overview, { minutes: game.playedMinutes, lastPlayed: lastPlayedSeconds(overview, launcher?.lastPlayed ?? null) }, game.isShortcut)}
                             compat={steamCompatOf(overview, details, game.isShortcut)}
+                            metacritic={featured === 'metacritic' ? { score: game.metacritic ?? null, library: libraryMetacriticScores((globalThis as { collectionStore?: unknown }).collectionStore) } : undefined}
                             now={now}
                         />
                     </CardsRow>

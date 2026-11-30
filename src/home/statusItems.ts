@@ -360,3 +360,23 @@ export function personaDot(self: SelfPersona | null): PersonaDot | null {
 export function statusScale(canvasScale: number): number {
     return Number.isFinite(canvasScale) && canvasScale > 0 && canvasScale < 1 ? Math.round((1 / canvasScale) * 1000) / 1000 : 1;
 }
+
+/**
+ * Steam's own "Show battery percentage" (#96: Game Glance follows it rather than adding a setting):
+ * `settingsStore.m_BatteryPreferences.m_currentValue.bShowBatteryPercentage`, read on the Ally 2026-11-25. Anything
+ * unreadable (an older or newer Steam) shows the percentage, as Game Glance always did. Never throws.
+ */
+export function showBatteryPercent(store: unknown = (globalThis as { settingsStore?: unknown }).settingsStore): boolean {
+    try {
+        const value = (store as { m_BatteryPreferences?: { m_currentValue?: { bShowBatteryPercentage?: unknown } } } | undefined)
+            ?.m_BatteryPreferences?.m_currentValue?.bShowBatteryPercentage;
+        return typeof value === 'boolean' ? value : true;
+    } catch {
+        return true;
+    }
+}
+
+/** The battery's number as the bar draws it, or null when Steam's setting hides it. */
+export function batteryText(percent: number, shown: boolean): string | null {
+    return shown ? `${percent}%` : null;
+}

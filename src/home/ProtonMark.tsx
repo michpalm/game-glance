@@ -15,3 +15,22 @@ export function ProtonMark() {
         </svg>
     );
 }
+
+/** Metacritic's mark (mock-up C): a small filled square in the score band's colour, which the stylesheet sets. */
+function ScoreMark() {
+    return (
+        <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="4" fill="currentColor" />
+        </svg>
+    );
+}
+
+/** The mark before a stat's value: Metacritic's square for its bands (`mc-…`), ProtonDB's atom for its ratings. */
+export function ValueMark({ tone }: { tone: string }) {
+    return tone.startsWith('mc-') ? <ScoreMark /> : <ProtonMark />;
+}
+
+/** Quiet text after a stat's value (Metacritic's "/100"), styled by `${prefix}-of`; nothing without one. */
+export function ValueSuffix({ prefix, suffix }: { prefix: string; suffix?: string }) {
+    return suffix ? <span className={`${prefix}-of`}>{suffix}</span> : null;
+}

@@ -1,7 +1,7 @@
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LOG_PREFIX } from '../constants';
 import { useSettings } from '../data/settings';
-import { browserStores, capsuleUrls, heroUrls } from './artwork';
+import { browserStores, capsuleUrls, heroUrls, hasHeroAsset } from './artwork';
 import { displayInfo, loadArt } from './artShrink';
 import { HeroLayer, nextHeroLayers, settledHeroLayers } from './heroLayers';
 import { HeroFit, STANDARD_HERO_ASPECT, fitMask, overFill, windowAspect } from './heroFit';
@@ -95,7 +95,7 @@ async function lookupArt(appId: number, { full, fallback, key }: ReturnType<type
         // Until Steam has loaded the game's details, `strHeroImage` is unknown: a fallback then is shown but not kept.
         const assets = browserStores.details(appId)?.libraryAssets;
         const detailsLoaded = assets !== undefined && assets !== null;
-        const hasHeroImage = typeof assets?.strHeroImage === 'string' && assets.strHeroImage.length > 0;
+        const hasHeroImage = hasHeroAsset(assets);
         let art: Art = { mode: 'none' };
         const hero = await firstThatLoads(full);
         if (hero) art = { mode: 'full', url: hero };

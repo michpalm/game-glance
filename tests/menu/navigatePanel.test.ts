@@ -49,3 +49,10 @@ it('adds Storage only when Steam offers it, and Power is always the last tile (M
     tile.props.onAction();
     expect(handoff).toHaveBeenCalledWith({ kind: 'navigate', destination: 'storage' });
 });
+
+it('Storage opens Steam\'s own Storage page when Game Glance\'s is switched off, and shows then even without install folders', () => {
+    const handoff = vi.fn();
+    const nodes = tree(NavigatePanel({ handoff, openGameGlance: vi.fn(), storage: false, ownStorage: false }));
+    nodes.find(n => n.props.id === 'navigate:storage')!.props.onAction();
+    expect(handoff).toHaveBeenCalledWith({ kind: 'navigate', destination: 'settings-storage' });
+});

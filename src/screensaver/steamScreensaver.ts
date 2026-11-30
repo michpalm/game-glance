@@ -1,4 +1,4 @@
-import { findModule, findModuleExport } from '@decky/ui';
+import { findSteamModule as findModule, findSteamExport as findModuleExport } from '../steam/lookup';
 import { useEffect, useState } from 'react';
 import { LOG_PREFIX } from '../constants';
 

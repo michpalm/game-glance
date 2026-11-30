@@ -1,3 +1,4 @@
+import type { CoverShape } from './coverLook';
 import { isTvScreen } from '../styles/screenScale';
 
 /**
@@ -63,11 +64,12 @@ export function cardScaleFor(size: { width: number; height: number } | null): nu
 export const GLOW = { y: 16, blur: 40, spread: -12 } as const;
 
 /** Every recents size for a card scale (an unusable scale gives the handheld one). The CSS reads it too. */
-export function recentsGeometry(scale: number): RecentsGeometry {
+export function recentsGeometry(scale: number, shape: CoverShape = 'portrait'): RecentsGeometry {
     const s = Number.isFinite(scale) && scale > 0 ? scale : CARD_SCALE_HANDHELD;
     const whole = (px: number) => Math.round(px * s);
-    const capsuleW = whole(93);
     const capsuleH = whole(140);
+    // Square covers (settings coverShape) are as wide as they are tall; the wide card keeps its size.
+    const capsuleW = shape === 'square' ? capsuleH : whole(93);
     const wideW = Math.round(capsuleH * WIDE_ASPECT);
     const gap = whole(12);
     return {

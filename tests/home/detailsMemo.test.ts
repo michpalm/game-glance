@@ -189,3 +189,11 @@ describe('spaceRequiredOf: the Install pill and the page read the same size', ()
         expect(spaceRequiredOf(1392820, { lDiskSpaceRequiredBytes: 500 })).toBe(500);
     });
 });
+
+describe("the Steam beta's hero field", () => {
+    afterEach(resetDetailsMemo);
+    it('remembers strHeroURL from the details callback', () => {
+        noteDetails(11, { libraryAssets: { strHeroURL: 'https://steamloopback.host/clientassets/libraryhero/11/a/library_hero.jpg' } });
+        expect(memoDetails(11)).toEqual({ strHeroURL: 'https://steamloopback.host/clientassets/libraryhero/11/a/library_hero.jpg' });
+    });
+});

@@ -1,4 +1,4 @@
-import { findModuleExport } from '@decky/ui';
+import { findSteamExport as findModuleExport } from '../steam/lookup';
 import { ComponentType } from 'react';
 import { memoLookup } from '../home/moduleLookup';
 

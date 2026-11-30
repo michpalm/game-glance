@@ -76,3 +76,15 @@ describe('scrolling text that doesn\'t fit (2026-11-18)', async () => {
         expect(html).toMatch(/<p class="gg-desc" data-gg-scroll="roll"><span>Long text<\/span><\/p>/);
     });
 });
+
+describe('FeaturedCard: Metacritic (F3)', () => {
+    it('draws the score tile in its band, the headline and one dot per scored game, the game\'s own marked', () => {
+        const html = render({ featured: 'metacritic', metacritic: { score: 86, library: [40, 55, 70, 86, 90] } });
+        expect(html).toContain('gg-featured-metacritic');
+        expect(html).toMatch(/class="gg-featured-icon gg-featured-score" data-tone="mc-good"[^>]*>86</);
+        expect(html).toContain('Top 40% of your library');
+        expect(html.match(/<span data-tone="mc-/g)).toHaveLength(5);
+        expect(html).toMatch(/<span data-tone="mc-good" data-me=""/);
+    });
+});
+

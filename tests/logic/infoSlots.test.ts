@@ -53,3 +53,21 @@ describe('usesStat', () => {
         expect(usesStat(DEFAULT_SLOTS, 'hltb')).toBe(true);
     });
 });
+
+describe('Metacritic in the slots', () => {
+    it('is a stat any of the three slots can hold, labelled Metacritic', async () => {
+        const m = await import('../../src/logic/infoSlots');
+        expect(m.STAT_IDS).toContain('metacritic');
+        expect(m.STAT_LABELS.metacritic).toBe('Metacritic');
+        expect(m.infoSlotsOf({ stats: ['metacritic', 'played', null], featured: 'hltb' }).stats).toEqual(['metacritic', 'played', null]);
+    });
+    it('can be the featured stat too (F3: its place in your library)', async () => {
+        const m = await import('../../src/logic/infoSlots');
+        expect(m.FEATURED_IDS).toContain('metacritic');
+        expect(m.infoSlotsOf({ stats: ['played', null, null], featured: 'metacritic' }).featured).toBe('metacritic');
+    });
+    it('swaps with the featured stat like any other', async () => {
+        const m = await import('../../src/logic/infoSlots');
+        expect(m.assignSlot({ stats: ['metacritic', 'played', null], featured: 'hltb' }, 0, 'hltb')).toEqual({ stats: ['hltb', 'played', null], featured: 'metacritic' });
+    });
+});

@@ -1,4 +1,5 @@
-import { findModuleExport, QuickAccessTab, Router } from '@decky/ui';
+import { QuickAccessTab, Router } from '@decky/ui';
+import { findSteamExport as findModuleExport } from '../../steam/lookup';
 import type { Audio } from '@decky/ui/dist/globals/steam-client/system/Audio';
 import type { Display } from '@decky/ui/dist/globals/steam-client/system/Display';
 import type { Stop } from '../model';
@@ -8,6 +9,7 @@ import { HOME_ROUTE } from '../../home/guard';
 import { markLeaving } from '../../home/homeMemory';
 import type { RouteBindings } from './routes';
 import { createWifiBindings } from './wifi';
+import { createBluetoothBindings, isBluetoothService } from './bluetooth';
 interface Registration { unregister?():void; Unregister?():void }
 interface DisplaySettings { strDisplayName?:string; bDisplayIsExternal?:boolean; bDisplayIsUsingAutoScale?:boolean }
 interface CoreGlobals {
@@ -121,6 +123,8 @@ export function discoverQuickSettingsBindings():QuickSettingsBindings {
     function stop(){alive=false;generation++;scanning=false;if(interval!==undefined)clearInterval(interval);interval=undefined;for(const r of registrations.splice(0)){try{release(r);}catch{}}}
     const bindings:QuickSettingsBindings={subscribe(listener){listeners.add(listener);if(listeners.size===1)start();return()=>{listeners.delete(listener);if(!listeners.size)stop();};},toggles};
     if(net)bindings.wifi=createWifiBindings(net);
+    // Steam's own Bluetooth service, as its Bluetooth page uses it (2026-11-27): found by its calls, read with a guard.
+    try{const service=findModuleExport(isBluetoothService);if(service)bindings.bluetooth=createBluetoothBindings(service,bluetooth);}catch{/* Quick settings keeps the plain switch. */}
     if(audio?.GetDevices&&audio?.SetDeviceVolume)bindings.audio={read:()=>devices,async write(id,type,value){const ticket=generation,requestedAt=Date.now();const current=await audio.GetDevices();if(!alive||ticket!==generation||Date.now()-requestedAt>=3000)throw Error('Audio device confirmation expired. Try again.');devices=current;emit();if((type===1?current.activeOutputDeviceId:current.activeInputDeviceId)!==id)throw Error('Active audio device changed. Try again.');const result=await audio.SetDeviceVolume(id,type,value);if(result&&result.result!==1)throw Error(result.message||'Steam rejected the volume change');}};
     // Which device plays and records (spec 2026-11-12-status-and-audio-pickers): Steam's own Sound settings calls; the list
     // is read again after each so the pills and sliders follow the new active device.

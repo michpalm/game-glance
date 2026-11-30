@@ -1,6 +1,7 @@
 import { formatAchievements, formatHours, minutesToHours } from '../logic/format';
 import { computeProgress, HltbTimes, Tier } from '../logic/progress';
 import { tr } from '../i18n/steamText';
+import { featuredHltb, HLTB_TIER_LABEL } from '../logic/hltbTier';
 
 /** One stat of the screensaver's card: a label, its value and how far along (0..1) for its bar. */
 export interface ScreensaverStat {
@@ -10,7 +11,6 @@ export interface ScreensaverStat {
     progress?: number;
 }
 
-const TIER_LABEL: Record<Tier, string> = { main: 'HLTB main', mainExtras: 'HLTB + Extras', completionist: 'HLTB 100%' };
 const ORDER: Tier[] = ['main', 'mainExtras', 'completionist'];
 
 /**
@@ -18,10 +18,14 @@ const ORDER: Tier[] = ['main', 'mainExtras', 'completionist'];
  * reached; main story before you play; the last tier, full, once past them all), with your progress toward it (the card's
  * only bar); then your achievements. Each is left out when unknown (no times cached, a game without achievements). Pure.
  */
-export function screensaverStats(times: HltbTimes | null, playedMinutes: number, achievements: { achieved: number; total: number } | null, locale: string): ScreensaverStat[] {
+export function screensaverStats(times: HltbTimes | null, playedMinutes: number, achievements: { achieved: number; total: number } | null, locale: string, chosen?: Tier): ScreensaverStat[] {
     const played = minutesToHours(Number.isFinite(playedMinutes) ? Math.max(0, playedMinutes) : 0);
     const stats: ScreensaverStat[] = [{ key: 'played', label: tr('played'), value: formatHours(played, locale) }];
-    if (times) {
+    const shown = times && chosen ? featuredHltb(times, chosen) : null;
+    if (shown) {
+        // The HowLongToBeat time the user picked (settings hltbTier, #97), as everywhere else.
+        stats.push({ key: 'hltb', label: HLTB_TIER_LABEL[shown.tier], value: formatHours(shown.hours, locale), progress: Math.min(1, played / shown.hours) });
+    } else if (times && !chosen) {
         const progress = computeProgress(played, times);
         const tier = progress.kind === 'toward' ? progress.tier
             : progress.kind === 'beyond' ? progress.lastTier
@@ -29,7 +33,7 @@ export function screensaverStats(times: HltbTimes | null, playedMinutes: number,
                     : null;
         const goal = tier ? times[tier] : null;
         if (tier && goal !== null && goal > 0) {
-            stats.push({ key: 'hltb', label: TIER_LABEL[tier], value: formatHours(goal, locale), progress: Math.min(1, played / goal) });
+            stats.push({ key: 'hltb', label: HLTB_TIER_LABEL[tier], value: formatHours(goal, locale), progress: Math.min(1, played / goal) });
         }
     }
     if (achievements && achievements.total > 0) {

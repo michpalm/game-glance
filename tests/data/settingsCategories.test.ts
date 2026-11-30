@@ -15,14 +15,14 @@ const context: SummaryContext = { rowName: 'Recent games', screensaverAvailable:
 
 describe('categories', () => {
     it('lists the six categories in order with their labels', () => {
-        expect(CATEGORY_IDS).toEqual(['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general']);
-        expect(CATEGORY_IDS.map(id => CATEGORY_LABELS[id])).toEqual(['Home', 'Game page', 'Status bar & footer', 'Menu', 'Screensaver', 'General']);
+        expect(CATEGORY_IDS).toEqual(['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general', 'personalize']);
+        expect(CATEGORY_IDS.map(id => CATEGORY_LABELS[id])).toEqual(['Home', 'Game page', 'Status bar & footer', 'Menu', 'Screensaver', 'General', 'Personalize']);
     });
 });
 
 describe('homeRows (a row shows while the row it depends on is on)', () => {
     it('lists every row in order with everything on and a collection row', () =>
-        expect(homeRows(on, true)).toEqual(['spotlightHome', 'gamesRow', 'rowSort', 'rowStyle', 'grayUninstalled', 'news', 'friends', 'recommended', 'recommendedRow', 'wishlistDeals']));
+        expect(homeRows(on, true)).toEqual(['spotlightHome', 'gamesRow', 'rowSort', 'rowStyle', 'grayUninstalled', 'homeBack', 'news', 'friends', 'recommended', 'recommendedRow', 'wishlistDeals']));
     it('has no sort for the recent games row', () => expect(homeRows(on, false)).not.toContain('rowSort'));
     it('shows only the main toggle with Spotlight Home off', () => expect(homeRows({ ...on, spotlightHome: false }, true)).toEqual(['spotlightHome']));
     it('hides wishlist deals with Recommended off', () =>
@@ -71,7 +71,8 @@ describe('categorySummary', () => {
         expect(categorySummary('screensaver', { ...on, screensaver: { ...on.screensaver, enabled: true } }, context)).toBe('On');
         expect(categorySummary('screensaver', on, { ...context, screensaverAvailable: false })).toBe('Needs a newer Steam');
     });
-    it('summarises General', () => expect(categorySummary('general', on, context)).toBe('Look, data and updates'));
+    it('summarises General', () => expect(categorySummary('general', on, context)).toBe('Data and updates'));
+    it('summarises Personalize', () => expect(categorySummary('personalize', on, context)).toBe('Logo, title, color, art and covers'));
 });
 
 describe('matchLine', () => {

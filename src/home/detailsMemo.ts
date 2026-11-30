@@ -19,6 +19,8 @@ export interface KnownAchievements {
  */
 export interface LibraryAssets {
     strHeroImage?: string;
+    /** The 2026-11 Steam beta's hero: a full url instead of strHeroImage's file name. */
+    strHeroURL?: string;
     strHeaderImage?: string;
     strLogoImage?: string;
 }
@@ -78,9 +80,10 @@ export function noteDetails(appId: number, details: unknown) {
         notePlaytime(appId, details);
         const assets = (details as { libraryAssets?: unknown } | null | undefined)?.libraryAssets;
         if (!assets || typeof assets !== 'object') return;
-        const { strHeroImage, strHeaderImage, strLogoImage } = assets as Record<string, unknown>;
+        const { strHeroImage, strHeroURL, strHeaderImage, strLogoImage } = assets as Record<string, unknown>;
         const kept: LibraryAssets = {};
         if (typeof strHeroImage === 'string') kept.strHeroImage = strHeroImage;
+        if (typeof strHeroURL === 'string') kept.strHeroURL = strHeroURL;
         if (typeof strHeaderImage === 'string') kept.strHeaderImage = strHeaderImage;
         if (typeof strLogoImage === 'string') kept.strLogoImage = strLogoImage;
         memo.delete(appId);

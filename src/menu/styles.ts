@@ -143,6 +143,9 @@ html[data-gg-mouse] .gg-menu-native-host .gg-menu button.gg-menu-tab.DialogButto
 .gg-menu .gg-menu-wifi-text{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.3}
 .gg-menu .gg-menu-wifi-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gg-menu .gg-menu-wifi-status{font-size:var(--gg-type-label);color:var(--gg-text-dim);text-shadow:var(--gg-text-shadow)}
+.gg-menu .gg-menu-bt-battery{flex:none;font-size:var(--gg-type-label);font-variant-numeric:tabular-nums;color:var(--gg-text-dim);text-shadow:var(--gg-text-shadow)}
+.gg-menu .gg-menu-bt-searching{margin-left:10px;font-weight:var(--gg-weight-body);color:var(--gg-text-dim);text-shadow:var(--gg-text-shadow)}
+.gg-menu .gg-menu-bt-pill{flex:none;padding:3px 12px;border-radius:999px;background:rgba(255,255,255,.16);font-size:var(--gg-type-label);font-weight:var(--gg-weight-heading)}
 .gg-menu .gg-menu-wifi-lock{width:16px;height:16px;flex:none;color:var(--gg-text-dim);text-shadow:var(--gg-text-shadow)}
 .gg-menu .gg-menu-wifi-bars{display:inline-flex;align-items:flex-end;gap:2px;height:14px;flex:none}
 .gg-menu .gg-menu-wifi-bars>span{width:3px;border-radius:1px;background:var(--gg-track)}

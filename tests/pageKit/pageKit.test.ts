@@ -36,3 +36,13 @@ describe('page kit', () => {
     });
     it('Fact shows its label over its value', () => expect(strings(Fact({ label: 'Played', value: '42 h 43 min' }))).toBe('Played|42 h 43 min'));
 });
+
+describe('tabsOverflow', () => {
+    it('marks which ends have more tabs past them', async () => {
+        const { tabsOverflow } = await import('../../src/pageKit/PageKit');
+        expect(tabsOverflow({ scrollLeft: 0, clientWidth: 500, scrollWidth: 900 })).toEqual({ left: false, right: true });
+        expect(tabsOverflow({ scrollLeft: 400, clientWidth: 500, scrollWidth: 900 })).toEqual({ left: true, right: false });
+        expect(tabsOverflow({ scrollLeft: 0, clientWidth: 500, scrollWidth: 500 })).toEqual({ left: false, right: false });
+    });
+});
+

@@ -306,3 +306,17 @@ describe('rowShowsWideCards (whether Home warms the wide card art)', () => {
         expect(rowShowsWideCards('spotlight')).toBe(true);
     });
 });
+
+describe('square covers', () => {
+    it('makes a cover as wide as it is tall; the wide card and the row height stay', () => {
+        const portrait = recentsGeometry(1.5);
+        const square = recentsGeometry(1.5, 'square');
+        expect(square.capsuleW).toBe(square.capsuleH);
+        expect(square.capsuleH).toBe(portrait.capsuleH);
+        expect(square.wideW).toBe(portrait.wideW);
+        expect(square.top).toBe(portrait.top);
+        expect(square.step).toBe(square.capsuleW + square.gap);
+        expect(square.grow).toBe(square.wideW - square.capsuleW);
+        expect(recentsGeometry(1.5, 'portrait')).toMatchObject({ capsuleW: portrait.capsuleW, step: portrait.step });
+    });
+});

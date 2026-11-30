@@ -1,4 +1,6 @@
-import { findModule, findModuleExport } from '@decky/ui';
+import * as Decky from '@decky/ui';
+import { findSteamModule as findModule, findSteamExport as findModuleExport, lookupPath } from '../steam/lookup';
+import { streamMenuFallback } from '../steam/liveClasses';
 import type { ComponentType } from 'react';
 import { memoLookup } from './moduleLookup';
 
@@ -44,6 +46,12 @@ export const steamCheckIcon = memoLookup<Icon>('dialog tick', () =>
 );
 
 /** The "Play from" menu's classes, as Steam's own menu uses them: each item, its tick column and its label. */
-export const steamStreamMenuClasses = memoLookup<{ StreamingContextMenuItem: string; CheckContainer: string; StreamingTargetLabel: string }>('"Play from" menu classes', () =>
-    findModule((m: unknown) => isStreamMenuClasses(m)) ?? null,
+export const steamStreamMenuClasses = memoLookup<{ StreamingContextMenuItem: string; CheckContainer: string | undefined; StreamingTargetLabel: string }>('"Play from" menu classes', () =>
+    findModule((m: unknown) => isStreamMenuClasses(m))
+        // Steam's beta: Decky's named list (spec 2026-11-24-steam-beta-compat, Appendix D).
+        ?? (lookupPath() === 'scopes' ? streamMenuFallback(namedActionButtonClasses()) : null),
 );
+
+function namedActionButtonClasses(): unknown {
+    try { return (Decky as unknown as { appActionButtonClasses?: unknown }).appActionButtonClasses; } catch { return undefined; }
+}

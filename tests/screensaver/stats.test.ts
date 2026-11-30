@@ -32,3 +32,13 @@ describe('screensaverStats', () => {
         expect(keys(screensaverStats(null, 0, { achieved: 3, total: 10 }, 'en'))).toEqual(['played', 'achievements']);
     });
 });
+
+describe('the chosen HowLongToBeat time (#97, spec: the screensaver too)', () => {
+    const times = { main: 10, mainExtras: 20, completionist: 40 };
+    it('shows the chosen time with progress toward it', () => {
+        expect(screensaverStats(times, 5 * 60, null, 'en', 'completionist')[1]).toEqual({ key: 'hltb', label: 'HLTB 100%', value: '40 h', progress: 5 / 40 });
+    });
+    it('falls back when the game lacks it', () => {
+        expect(screensaverStats({ main: 10, mainExtras: null, completionist: null }, 5 * 60, null, 'en', 'completionist')[1]).toMatchObject({ label: 'HLTB main', value: '10 h' });
+    });
+});

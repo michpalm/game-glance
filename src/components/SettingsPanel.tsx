@@ -6,6 +6,9 @@ import { PAGE_SHADINGS, PAGE_SHADING_COPY, PageShading } from '../home/pageShadi
 import { TITLE_SIZES, TITLE_SIZE_COPY, TitleSize } from '../home/titleSize';
 import { ACCENT_MODE_COPY, ACCENT_MODE_LABELS, ACCENT_SWATCHES, AccentMode } from '../home/accentChoice';
 import { ButtonItem, DropdownItem, Navigation, PanelSection, PanelSectionRow, TextField, ToggleField } from '@decky/ui';
+import type { Tier } from '../logic/progress';
+import type { HomeBack } from '../home/homeBack';
+import { COVER_CORNERS, COVER_SHAPES, type CoverCorners, type CoverShape } from '../home/coverLook';
 import { ReactElement, useEffect, useMemo, useState } from 'react';
 import { cache, overrides } from '../data/cache';
 import { useCurrentGame } from '../data/currentGame';
@@ -22,7 +25,7 @@ import { tr } from '../i18n/steamText';
 import { previewScreensaver, screensaverAvailable } from '../screensaver/steamScreensaver';
 
 export function SettingsPanel() {
-    const { enabled, autoPreload, settingsPage, spotlightHome, wishlistDeals, cleanPage, infoSlots, homeStatusBar, homeExpandedControls, chromeEveryPage, profileStyle, statusAvatar, gameLogo, titleSize, accentMode, accentColor, storePill, familyPill, playerCountPill, homeRow, homeRowSort, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, screensaver, recommendedRow } = useSettings();
+    const { enabled, autoPreload, libraryPage, mediaPage, downloadsPage, storagePage, settingsPage, spotlightHome, wishlistDeals, cleanPage, infoSlots, homeStatusBar, homeExpandedControls, chromeEveryPage, profileStyle, statusAvatar, gameLogo, titleSize, accentMode, accentColor, storePill, familyPill, playerCountPill, homeRow, homeRowSort, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, screensaver, recommendedRow, coverShape, coverCorners, hltbTier, homeBack } = useSettings();
     // Read when the panel opens, so a collection made since shows up.
     const collections = useMemo(steamHomeCollections, []);
     const rowChosen = collections.some((c) => c.id === homeRow) ? homeRow : RECENT_ROW;
@@ -105,6 +108,16 @@ export function SettingsPanel() {
                 onChange={(value) => settings.setHomeGrayUninstalled(value)}
             />
         ),
+        homeBack: (
+            <DropdownItem
+                label="B on the games row"
+                description="Open menu: B opens the menu, as before 4.0. Go to first game: B jumps back to the start of the row."
+                menuLabel="B on the games row"
+                rgOptions={[{ data: 'menu', label: 'Open menu' }, { data: 'rowStart', label: 'Go to first game' }]}
+                selectedOption={homeBack}
+                onChange={(option) => settings.setHomeBack(option.data as HomeBack)}
+            />
+        ),
         recommendedRow: (
             <DropdownItem
                 label="Recommended row"
@@ -183,8 +196,20 @@ export function SettingsPanel() {
         <>
             <PanelSection title="Pages">
                 <PanelSectionRow>
-                    <ToggleField label="Library page (in progress)" description="Game Glance's Library is in progress and unavailable for now."
-                        checked={false} disabled />
+                    <ToggleField label="Library page (preview)" description="Game Glance's Library in place of Steam's, to try out. Steam's stays one button away (Y)."
+                        checked={libraryPage} onChange={(value) => settings.setLibraryPage(value)} />
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ToggleField label="Media page" description="Game Glance's screenshots and recordings in place of Steam's Media."
+                        checked={mediaPage} onChange={(value) => settings.setMediaPage(value)} />
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ToggleField label="Downloads page" description="Game Glance's Downloads in place of Steam's."
+                        checked={downloadsPage} onChange={(value) => settings.setDownloadsPage(value)} />
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ToggleField label="Storage page" description="Navigate's Storage opens Game Glance's Storage. Off: Steam's own Storage settings."
+                        checked={storagePage} onChange={(value) => settings.setStoragePage(value)} />
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ToggleField label="Settings page (in progress)" description="Game Glance's Settings in place of Steam's. Steam's pages stay one button away."
@@ -224,6 +249,18 @@ export function SettingsPanel() {
                                 />
                             </PanelSectionRow>
                         ))}
+                        {infoSlots.featured === 'hltb' && (
+                            <PanelSectionRow>
+                                <DropdownItem
+                                    label="HowLongToBeat time"
+                                    description="Which time the featured HowLongToBeat stat shows. A game without it shows the next it has."
+                                    menuLabel="HowLongToBeat time"
+                                    rgOptions={[{ data: 'main', label: 'Main' }, { data: 'mainExtras', label: 'Main + Extras' }, { data: 'completionist', label: '100%' }]}
+                                    selectedOption={hltbTier}
+                                    onChange={(option) => settings.setHltbTier(option.data as Tier)}
+                                />
+                            </PanelSectionRow>
+                        )}
                     </>
                 )}
                 {game ? (
@@ -317,6 +354,42 @@ export function SettingsPanel() {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <ToggleField
+                        label="Pre-load new games automatically"
+                        description="Checks for new installs every 30 minutes and fetches their game info."
+                        checked={autoPreload}
+                        onChange={(value) => settings.setAutoPreload(value)}
+                    />
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem
+                        layout="below"
+                        description={
+                            fetching.running
+                                ? `${fetching.found} found so far. You can close this menu.`
+                                : 'Fills in times and descriptions for every installed game, about one per second.'
+                        }
+                        onClick={() => (fetching.running ? fetchAll.stop() : void fetchAll.start())}
+                    >
+                        {fetching.running
+                            ? `Stop (${fetching.done} / ${fetching.total || '…'})`
+                            : 'Pre-load game info for installed games'}
+                    </ButtonItem>
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <ButtonItem
+                        layout="below"
+                        onClick={async () => {
+                            await cache.clear();
+                            toaster.toast({ title: PLUGIN_NAME, body: 'Cached data cleared.' });
+                        }}
+                    >
+                        Clear cached data
+                    </ButtonItem>
+                </PanelSectionRow>
+            </PanelSection>
+            <PanelSection title="Personalize">
+                <PanelSectionRow>
+                    <ToggleField
                         label="Game logo"
                         description="Shows the game's logo instead of its name, on Home and the game page. A game without a logo keeps its name."
                         checked={gameLogo}
@@ -363,6 +436,26 @@ export function SettingsPanel() {
                 </PanelSectionRow>
                 <PanelSectionRow>
                     <DropdownItem
+                        label="Cover shape"
+                        description="The shape of the covers in the Home row."
+                        menuLabel="Cover shape"
+                        rgOptions={COVER_SHAPES.map((shape) => ({ data: shape, label: shape === 'square' ? 'Square' : 'Portrait' }))}
+                        selectedOption={coverShape}
+                        onChange={(option) => settings.setCoverShape(option.data as CoverShape)}
+                    />
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <DropdownItem
+                        label="Cover corners"
+                        description="How round the covers in the Home row are."
+                        menuLabel="Cover corners"
+                        rgOptions={COVER_CORNERS.map((corners) => ({ data: corners, label: { round: 'Round', half: 'Half', square: 'Square' }[corners] }))}
+                        selectedOption={coverCorners}
+                        onChange={(option) => settings.setCoverCorners(option.data as CoverCorners)}
+                    />
+                </PanelSectionRow>
+                <PanelSectionRow>
+                    <DropdownItem
                         label="Hero art"
                         description={HERO_FIT_COPY[heroFit]}
                         menuLabel="Hero art"
@@ -380,40 +473,6 @@ export function SettingsPanel() {
                         selectedOption={pageShading}
                         onChange={(option) => settings.setPageShading(option.data as PageShading)}
                     />
-                </PanelSectionRow>
-                <PanelSectionRow>
-                    <ToggleField
-                        label="Pre-load new games automatically"
-                        description="Checks for new installs every 30 minutes and fetches their game info."
-                        checked={autoPreload}
-                        onChange={(value) => settings.setAutoPreload(value)}
-                    />
-                </PanelSectionRow>
-                <PanelSectionRow>
-                    <ButtonItem
-                        layout="below"
-                        description={
-                            fetching.running
-                                ? `${fetching.found} found so far. You can close this menu.`
-                                : 'Fills in times and descriptions for every installed game, about one per second.'
-                        }
-                        onClick={() => (fetching.running ? fetchAll.stop() : void fetchAll.start())}
-                    >
-                        {fetching.running
-                            ? `Stop (${fetching.done} / ${fetching.total || '…'})`
-                            : 'Pre-load game info for installed games'}
-                    </ButtonItem>
-                </PanelSectionRow>
-                <PanelSectionRow>
-                    <ButtonItem
-                        layout="below"
-                        onClick={async () => {
-                            await cache.clear();
-                            toaster.toast({ title: PLUGIN_NAME, body: 'Cached data cleared.' });
-                        }}
-                    >
-                        Clear cached data
-                    </ButtonItem>
                 </PanelSectionRow>
             </PanelSection>
             <UpdatesSection />

@@ -51,3 +51,30 @@ describe('formatting', () => {
         expect(formatSize(1073741824 / 2)).toBe('512 MB');
     });
 });
+
+describe('Metacritic on the Library page (as ProtonDB, Michael 2026-11-27)', () => {
+    it('shows Steam\'s score with its band mark and /100 after ProtonDB, only when the game has one', () => {
+        const facts = glance({ ...w3, metacritic: 86 }, { protonTier: 'gold' }, [], now).facts;
+        // (The Library's fixed order since round 3: Metacritic, then ProtonDB.)
+        expect(facts.slice(-2)).toEqual([
+            { label: 'Metacritic', value: '86', suffix: '/100', tone: 'mc-good' },
+            { label: 'ProtonDB', value: 'Gold', tone: 'gold' },
+        ]);
+        expect(glance(w3, {}, [], now).facts.some((f) => f.label === 'Metacritic')).toBe(false);
+    });
+});
+
+describe('glance with the picked stats (round 3)', () => {
+    const known = { achievements: { achieved: 13, total: 78 }, hltbMainHours: 56.8, protonTier: 'platinum' };
+    it('shows only what is picked, bars only for Achievements and HowLongToBeat', () => {
+        const g = glance({ ...w3, metacritic: 92 }, known, ['Favorites'], now, ['hltb', 'played', 'metacritic']);
+        expect(g.progress.map(p => p.label)).toEqual(['HLTB main story']);
+        expect(g.facts.map(f => f.label)).toEqual(['Played', 'Metacritic']);
+    });
+    it('nothing picked: no stats; collections follow their own switch', () => {
+        const g = glance(w3, known, ['Favorites'], now, [], false);
+        expect([g.progress, g.facts, g.collections]).toEqual([[], [], []]);
+        expect(glance(w3, known, ['Favorites'], now, []).collections).toEqual(['Favorites']);
+    });
+});
+

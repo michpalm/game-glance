@@ -1,5 +1,5 @@
 import {hideKeyboardNavigation} from '../keyboard/navigationVisibility';
-import {findModuleExport} from '@decky/ui';
+import { findSteamExport as findModuleExport } from '../../steam/lookup';
 import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {keyboardContext,createKeyboardBoundsReporter,type KeyboardContext} from '../keyboard/context';

@@ -5,7 +5,7 @@ import { steamLanguageToLocale } from '../logic/format';
 import { tr } from '../i18n/steamText';
 import { cardModel } from './cardModel';
 import type { GameMenuModel } from './reshape';
-import { pageGroupFocus, rootChildren, rowClassName, viewRows, type Page, type Row } from './viewRows';
+import { menuHead, pageGroupFocus, rootChildren, rowClassName, viewRows, type Page, type Row } from './viewRows';
 import { CHEVRON_LEFT, CHEVRON_RIGHT, Icon } from './icons';
 import { Focusable } from '@decky/ui';
 import { backOnCancel, holdAtPageEdge } from './pageCancel';
@@ -71,7 +71,7 @@ export function GameMenuView({ model, overview }: Props) {
     // On a page, B goes back: our own focus group catches it before Steam's MenuRoot (which would close the menu).
     const body = page === 'main' ? drawn
         : [<Focusable key={`page-${page}`} ref={pageRef} className="gg-gm-page" flow-children="column" {...pageGroupFocus()} onCancel={backOnCancel(back)} {...steamMoves(() => holdAtPageEdge(pageRef.current, 'first'), () => holdAtPageEdge(pageRef.current, 'last'))}>{drawn}</Focusable>];
-    return <Root label={null}>{rootChildren(page, header, body)}</Root>;
+    return <Root label={null}>{rootChildren(page, page === 'main' ? menuHead(appId, header) : header, body)}</Root>;
 }
 
 /** Steam's Panel takes onMoveUp / onMoveDown (its MenuRoot uses onMoveLeft the same way); Decky's FocusableProps does not list them. */

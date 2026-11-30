@@ -36,3 +36,11 @@ describe('the last row clears the footer (PS5 check 2026-11-19)', () => {
         expect(g.scrollTop).toBe(500 - (472 + 10 - 470));
     });
 });
+
+describe('the room kept above the footer (PS5 check 2026-11-27: the 10-a-row highlight cut into the footer)', () => {
+    it('clears the footer bar (about 45 units) plus the focus ring and a little air', async () => {
+        const { LIBRARY_FOOTER_ROOM } = await import('../../src/library/LibraryPage');
+        expect(LIBRARY_FOOTER_ROOM).toBe(76);
+    });
+});
+

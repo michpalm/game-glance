@@ -1,4 +1,6 @@
+import { METACRITIC_COLOURS } from '../logic/metacritic';
 import { HOME_BUTTON_GLASS } from '../styles/homeGlass';
+import { logoShadow } from '../styles/logoShadow';
 import { SCALE_UNIT_CSS } from '../styles/screenScale';
 import { DOWNLOAD_FILL_COLOR, DOWNLOAD_FILL_MS } from '../styles/downloadFill';
 import { GiveWay, giveWay, roomMissing } from './giveWay';
@@ -90,6 +92,8 @@ export const TITLE_BLOCK = {
     /** One row of chips: border 2 + padding 20 + label 12 + gap 4 + value 24 + gap 4 + bar 3. */
     chipRow: 69,
     actionsMargin: 8,
+    /** How far the logo, title and eyebrow sit above where 4.0 drew them (#98: the 3.6 room above Play); the actions stay put. */
+    logoLift: 25,
     button: 54,
     /** Room inside the title's clip for descenders and its text-shadow, cancelled by an equal negative margin. */
     titleBleed: 16,
@@ -123,10 +127,10 @@ export interface TitleBlockLayout {
 export function titleBlockLayout(lines: number): TitleBlockLayout {
     const t = TITLE_BLOCK;
     const n = Number.isFinite(lines) ? Math.min(t.maxTitleLines, Math.max(1, Math.round(lines))) : 1;
-    const slotTop = t.top + t.chipRow + t.gap;
+    const slotTop = t.top + t.chipRow + t.gap - t.logoLift;
     const slotBottom = slotTop + t.titleLines * t.titleSize;
     const eyebrowTop = slotBottom + t.gap;
-    const actionsTop = eyebrowTop + t.eyebrow + t.gap + t.actionsMargin;
+    const actionsTop = eyebrowTop + t.eyebrow + t.gap + t.actionsMargin + t.logoLift;
     const chipsTop = actionsTop + t.button - t.chipRow;
     return { slotTop, titleTop: slotBottom - n * t.titleSize, eyebrowTop, chipsTop, actionsTop, bottom: actionsTop + t.button };
 }
@@ -364,7 +368,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // title. Its size is GameTitle's inline area sizing (at most LOGO_BOX), the same as on the game page: no size here,
         // since every declaration of this sheet is !important and would override it.
         rule('.gh-logo', `display: block; flex: 0 0 auto; margin: 0; padding: 0;
-            object-fit: contain; object-position: left bottom; align-self: flex-start; filter: drop-shadow(0 4px 24px rgba(0,0,0,.45))`),
+            object-fit: contain; object-position: left bottom; align-self: flex-start; filter: ${logoShadow(px)}`),
         // One row of fixed height at the block's right end, its bottom level with the actions' (titleBlockLayout).
         rule('.gh-chips', `position: absolute; right: 0; top: ${+(titleBlockLayout(t.titleLines).chipsTop - titleBlockLayout(t.titleLines).slotTop).toFixed(2)}px; height: ${t.chipRow}px; display: flex; gap: ${PILL_CHIPS_GAP}px; flex-wrap: nowrap; align-items: stretch; margin: 0; padding: 0`),
         rule('.gh-chip', `display: flex; flex-direction: column; flex-shrink: 0; gap: 4px; padding: 10px 14px; min-width: 104px; border-radius: var(--gh-r-card); ${GLASS}`),
@@ -374,6 +378,9 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // A value's mark (the ProtonDB chip: ProtonDB's logo in the rating's own colour), before the words.
         rule('.gh-chip-mark', 'display: inline-flex; vertical-align: -0.1em; margin-right: 6px; font-size: 17px; line-height: 1'),
         ...PROTON_TIERS.map((tier) => rule(`.gh-chip[data-tone="${tier}"] .gh-chip-mark`, `color: ${PROTON_COLOURS[tier]}`)),
+        // Metacritic's chip (mock-up C): a small square in its band's colour, then the score and a quiet "/100".
+        ...(Object.keys(METACRITIC_COLOURS) as (keyof typeof METACRITIC_COLOURS)[]).map((tone) => rule(`.gh-chip[data-tone="${tone}"] .gh-chip-mark`, `color: ${METACRITIC_COLOURS[tone]}`)),
+        rule('.gh-chip-of', 'margin-left: 2px; font-size: 14px; font-weight: 600; opacity: .55'),
         rule('.gh-chip-fill', `height: 100%; background: var(--glance-accent); transition: width ${ACCENT_MS}ms`),
 
         // Store pill (icon + name) at the right edge, centred on the action row: the game page's pill (styles/sourcePill.ts).
@@ -408,7 +415,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         ...openingRules(),
         ...closingRules(),
         // Actions: Play pill 250x54 and three 54px circles, gap 12, margin-top 8.
-        rule('.gh-actions', `display: flex; gap: 12px; align-items: center; margin: ${t.actionsMargin}px 0 0 0; padding: 0`),
+        rule('.gh-actions', `display: flex; gap: 12px; align-items: center; margin: ${t.actionsMargin + t.logoLift}px 0 0 0; padding: 0`),
         rule('.gh-btn', `height: ${t.button}px; min-width: 0; margin: 0; padding: 0; border-radius: ${R_ACTION}px; display: flex; align-items: center; justify-content: center; gap: 12px;
             font-size: 19px; font-weight: ${HOME_BUTTON_GLASS.fontWeight}; line-height: 1; color: ${HOME_BUTTON_GLASS.color}; ${frostSurface(`${HOME_BUTTON_GLASS.blurPx}px`)}; border: 1px solid ${HOME_BUTTON_GLASS.borderColor};
             box-shadow: none; transform: none; outline: none; cursor: pointer;
@@ -491,7 +498,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         rule('.gh-root[data-gh-opening] .gh-recents', 'pointer-events: none'),
         rule('.gh-recents-track', `position: absolute; inset: 0; transition: transform ${SLIDE}`),
         rule('.gh-recents-drag .gh-recents-track', 'transition: none'),
-        rule('.gh-cap', `position: absolute; top: 0; height: ${geo.capsuleH}px; margin: 0; padding: 0; border-radius: ${k(8)}px; overflow: hidden; background: #111;
+        rule('.gh-cap', `position: absolute; top: 0; height: ${geo.capsuleH}px; margin: 0; padding: 0; border-radius: calc(${k(8)}px * var(--gh-cover-round, 1)); overflow: hidden; background: #111;
             border: none; --gh-edge: rgba(255,255,255,.08); box-shadow: ${capShadow}; outline: none;
             transition: left ${SLIDE}, width ${SLIDE}, opacity ${CAP_STATE_MS}ms, filter ${CAP_STATE_MS}ms`),
         // The 1px edge is drawn OVER the art (::after, inset ring) instead of a border beside it: with a border the art
@@ -504,6 +511,8 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // never hidden: loaded wide art is opaque and covers it; if every wide url fails, the portrait shows through.
         rule('.gh-cap-art', `position: absolute; inset: 0; background-size: cover; background-position: center 30%; background-repeat: no-repeat; animation: gh-fade-in ${CAP_ART_FADE_MS}ms ease both`),
         rule('.gh-cap-cover', `position: absolute; right: 0; top: 0; width: ${geo.capsuleW}px; height: 100%; background-size: cover; background-position: center; background-repeat: no-repeat; opacity: 1`),
+        // Square covers (settings coverShape): the cover layer is as wide as the row is tall, its art centred.
+        rule('.gh-square .gh-cap-cover', `width: ${geo.capsuleH}px; background-position: center`),
         // "New" (a game new to the library) and "Demo" marks: small light pills at the top left, over the art; side by side
         // on the wide card, one under the other on a capsule.
         rule('.gh-cap-marks', `position: absolute; left: ${k(8)}px; top: ${k(8)}px; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: ${k(4)}px; pointer-events: none`),
@@ -857,7 +866,7 @@ export function openingRules(): string[] {
         ['title', '.gh-title-slot'],
         ['eyebrow', '.gh-eyebrow'],
         ['play', `.gh-btn[data-action="play"] .gh-btn-label`],
-        ...(['size', 'played', 'achievements', 'protondb', 'hltb'] as const).flatMap((k): Array<[string, string]> => [
+        ...(['size', 'played', 'achievements', 'protondb', 'hltb', 'metacritic'] as const).flatMap((k): Array<[string, string]> => [
             [`label-${k}`, `.gh-chip[data-chip="${k}"] .gh-chip-label`],
             [`value-${k}`, `.gh-chip[data-chip="${k}"] .gh-chip-value`],
         ]),

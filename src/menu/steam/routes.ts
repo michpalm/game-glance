@@ -65,6 +65,8 @@ export function createRoutes(bindings:RouteBindings) {
                 case 'settings':bindings.navigate('/settings');break;
                 // Steam's Internet page (sp.js: Settings.Internet() → `${settings}/internet`), for networks one password cannot join.
                 case 'settings-internet':bindings.navigate('/settings/internet');break;
+                // Steam's own Storage page (sp.js: Settings.Storage() → `${settings}/storage`), when Game Glance's is switched off.
+                case 'settings-storage':bindings.navigate('/settings/storage');break;
                 // Game Glance's own Storage screen, a Decky route (src/storage/StoragePage).
                 case 'storage':bindings.navigate(STORAGE_ROUTE);break;
                 case 'power':bindings.power();return;

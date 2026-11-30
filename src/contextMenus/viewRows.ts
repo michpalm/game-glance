@@ -76,6 +76,18 @@ export function rootChildren(page: Page, header: ReactNode, body: ReactNode[]): 
     return page === 'main' ? [header, ...body] : createElement(Fragment, null, header, ...body);
 }
 
+/** Draws only its children; its `app` prop is read, not rendered. */
+function MenuHead({ children }: { app?: { appid: number }; children?: ReactNode }): ReactNode { return children ?? null; }
+
+/**
+ * The panel's header, carrying the menu's game for SteamGridDB. Its Change Artwork… keeps the game of the first menu it
+ * saw and corrects it from each menu's items: one Steam's menu class created (none here: our panel draws them), else the
+ * first `app.appid` among them. Without this every Change Artwork… opened the first game (PS5, 2026-11-27).
+ */
+export function menuHead(appId: number, header: ReactNode): ReactNode {
+    return createElement(MenuHead, { key: 'head', ...(appId > 0 ? { app: { appid: appId } } : {}) }, header);
+}
+
 /** NavEntryPositionPreferences.FIRST in @decky/ui. */
 const NAV_ENTRY_FIRST = 0;
 /** A page's group takes the first focus and hands it to its first real row: its first entries can be Steam components

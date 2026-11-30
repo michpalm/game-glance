@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { CATEGORY_PAGES, GamePage, GeneralPage, HomePage, GameInfoPicker, HomeRowPicker, MenuPage, ScreensaverPage, StatusBarPage, VersionPicker } from '../../src/menu/components/GameGlancePages';
+import { CATEGORY_PAGES, GamePage, GeneralPage, PersonalizePage, HomePage, GameInfoPicker, HomeRowPicker, MenuPage, ScreensaverPage, StatusBarPage, VersionPicker } from '../../src/menu/components/GameGlancePages';
 import type { GgActions, GgValues } from '../../src/menu/components/gameGlanceTypes';
 import { DEFAULT_SLOTS } from '../../src/logic/infoSlots';
 import type { Settings } from '../../src/data/settings';
@@ -20,6 +20,7 @@ const settings: Settings = {
     feedTabs: { news: true, friends: true, recommended: true },
     infoSlots: DEFAULT_SLOTS,
     screensaver: { enabled: true, logo: true, statusBar: true, stats: false } as Settings['screensaver'],
+    coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu',
 };
 function values(change: Partial<GgValues> = {}): GgValues {
     return {
@@ -46,7 +47,7 @@ const byId = (node: ReactNode, id: string) => tree(node).find(n => n.props.id ==
 
 describe('Home', () => {
     it('shows every row with Spotlight Home on, in order', () => {
-        expect(ids(HomePage({ v: values(), a: actions() }))).toEqual(['gg:home:spotlightHome', 'gg:home:games', 'gg:home:rowStyle', 'gg:home:grayUninstalled', 'gg:home:news', 'gg:home:friends', 'gg:home:recommended', 'gg:home:recommendedRow', 'gg:home:wishlistDeals']);
+        expect(ids(HomePage({ v: values(), a: actions() }))).toEqual(['gg:home:spotlightHome', 'gg:home:games', 'gg:home:rowStyle', 'gg:home:grayUninstalled', 'gg:home:homeBack', 'gg:home:news', 'gg:home:friends', 'gg:home:recommended', 'gg:home:recommendedRow', 'gg:home:wishlistDeals']);
     });
     it('adds the sort for a collection row', () => {
         expect(ids(HomePage({ v: values({ collectionRow: true }), a: actions() }))).toContain('gg:home:sort');
@@ -93,13 +94,13 @@ describe('Game page', () => {
     it('shows the match card with its buttons', () => {
         const a = actions();
         const page = GamePage({ v: values(), a });
-        expect(ids(page)).toEqual(['gg:game-page:look', 'gg:game-page:slot:0', 'gg:game-page:slot:1', 'gg:game-page:slot:2', 'gg:game-page:slot:featured', 'gg:game-page:change', 'gg:game-page:open']);
+        expect(ids(page)).toEqual(['gg:game-page:look', 'gg:game-page:slot:0', 'gg:game-page:slot:1', 'gg:game-page:slot:2', 'gg:game-page:slot:featured', 'gg:game-page:hltbTier', 'gg:game-page:change', 'gg:game-page:open']);
         byId(page, 'gg:game-page:change').props.onAction();
         expect(a.changeMatch).toHaveBeenCalledTimes(1);
     });
     it('offers Remove override while one is set, and nothing to open without a match', () => {
         const v = values({ game: { name: 'X', match: 'Override: HowLongToBeat #5', matched: false, override: true } });
-        expect(ids(GamePage({ v, a: actions() }))).toEqual(['gg:game-page:look', 'gg:game-page:slot:0', 'gg:game-page:slot:1', 'gg:game-page:slot:2', 'gg:game-page:slot:featured', 'gg:game-page:change', 'gg:game-page:remove']);
+        expect(ids(GamePage({ v, a: actions() }))).toEqual(['gg:game-page:look', 'gg:game-page:slot:0', 'gg:game-page:slot:1', 'gg:game-page:slot:2', 'gg:game-page:slot:featured', 'gg:game-page:hltbTier', 'gg:game-page:change', 'gg:game-page:remove']);
     });
     it('asks for a game page first without a current game', () => {
         const nodes = tree(GamePage({ v: values({ game: null }), a: actions() }));
@@ -152,7 +153,7 @@ describe('Screensaver', () => {
 describe('General', () => {
     it('offers the player count pill after the Family Sharing pill, and writes it through the store', () => {
         const a = actions();
-        const row = byId(GeneralPage({ v: values(), a }), 'gg:general:playerCountPill');
+        const row = byId(PersonalizePage({ v: values(), a }), 'gg:personalize:playerCountPill');
         expect(row.props.label).toBe('Player count');
         expect(row.props.description).toBe('How many people are playing now, from Steam.');
         row.props.onChange(false);
@@ -160,7 +161,15 @@ describe('General', () => {
     });
     it('lists Game Glance, the look, data and updates', () => {
         const page = GeneralPage({ v: values(), a: actions() });
-        expect(ids(page)).toEqual(['gg:general:enabled', 'gg:general:libraryPage', 'gg:general:settingsPage', 'gg:general:gameLogo', 'gg:general:titleSize', 'gg:general:accentMode', 'gg:general:accentColor', 'gg:general:storePill', 'gg:general:familyPill', 'gg:general:playerCountPill', 'gg:general:heroFit', 'gg:general:pageShading', 'gg:general:autoPreload', 'gg:general:preload', 'gg:general:clearCache', 'gg:general:check', 'gg:general:versions']);
+        expect(ids(page)).toEqual(['gg:general:enabled', 'gg:general:libraryPage', 'gg:general:mediaPage', 'gg:general:downloadsPage', 'gg:general:storagePage', 'gg:general:settingsPage', 'gg:general:autoPreload', 'gg:general:preload', 'gg:general:clearCache', 'gg:general:check', 'gg:general:versions']);
+    });
+    it('the Library\'s own options stay in the Library\'s Options menu, never here (Michael, 2026-11-29)', () => {
+        const page = GeneralPage({ v: values({ settings: { ...settings, libraryPage: true } }), a: actions() });
+        expect(ids(page).some(id => id.startsWith('gg:general:libraryStat') || id === 'gg:general:libraryCollections')).toBe(false);
+    });
+    it('the page switches sit together under their own heading', () => {
+        const out = tree(GeneralPage({ v: values(), a: actions() }));
+        expect(out.some(e => e.type === 'h3' && e.props.children === 'Pages')).toBe(true);
     });
     it('offers the update when one is available', () => {
         const a = actions();
@@ -209,7 +218,7 @@ describe('Choose version', () => {
 });
 
 it('maps every category to its page', () => {
-    expect(Object.keys(CATEGORY_PAGES)).toEqual(['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general']);
+    expect(Object.keys(CATEGORY_PAGES)).toEqual(['home', 'game-page', 'status-bar', 'menu', 'screensaver', 'general', 'personalize']);
 });
 
 describe('Game info slots', () => {
@@ -227,7 +236,7 @@ describe('Game info slots', () => {
     it('picker for Featured leaves out Space required, sets the slot and goes back', () => {
         const a = actions();
         const page = GameInfoPicker({ v: values(), a, slot: 'featured' });
-        expect(ids(page)).toEqual(['gg:game-page:info:featured:hltb', 'gg:game-page:info:featured:protondb', 'gg:game-page:info:featured:achievements', 'gg:game-page:info:featured:played', 'gg:game-page:info:featured:none']);
+        expect(ids(page)).toEqual(['gg:game-page:info:featured:hltb', 'gg:game-page:info:featured:protondb', 'gg:game-page:info:featured:metacritic', 'gg:game-page:info:featured:achievements', 'gg:game-page:info:featured:played', 'gg:game-page:info:featured:none']);
         expect(byId(page, 'gg:game-page:info:featured:hltb').props.selected).toBe(true);
         byId(page, 'gg:game-page:info:featured:protondb').props.onAction();
         expect(a.store.setInfoSlot).toHaveBeenCalledWith('featured', 'protondb');
@@ -236,8 +245,54 @@ describe('Game info slots', () => {
     it('picker for a stat slot lists every stat (Space required is not one: it is at the Install button) and None', () => {
         const a = actions();
         const page = GameInfoPicker({ v: values(), a, slot: 1 });
-        expect(ids(page)).toHaveLength(5);
+        expect(ids(page)).toHaveLength(6); // five stats (Metacritic since 2026-11-27) and None
         byId(page, 'gg:game-page:info:1:none').props.onAction();
         expect(a.store.setInfoSlot).toHaveBeenCalledWith(1, null);
+    });
+});
+
+describe('Personalize', () => {
+    it('holds the look options in order, under Game Glance', () => {
+        const page = PersonalizePage({ v: values(), a: actions() });
+        expect(ids(page)).toEqual(['gg:personalize:gameLogo', 'gg:personalize:titleSize', 'gg:personalize:accentMode', 'gg:personalize:accentColor', 'gg:personalize:coverShape', 'gg:personalize:coverCorners', 'gg:personalize:heroFit', 'gg:personalize:pageShading', 'gg:personalize:storePill', 'gg:personalize:familyPill', 'gg:personalize:playerCountPill']);
+        const crumb = tree(page).find(n => n.props.parent !== undefined)!;
+        expect(crumb.props).toMatchObject({ parent: 'Game Glance', title: 'Personalize' });
+    });
+    it('offers the cover shape and corners, writing through the store', () => {
+        const a = actions();
+        const page = PersonalizePage({ v: values(), a });
+        const shape = byId(page, 'gg:personalize:coverShape');
+        expect(shape.props).toMatchObject({ label: 'Cover shape', description: 'The shape of the covers in the Home row.', options: ['portrait', 'square'], labels: { portrait: 'Portrait', square: 'Square' }, value: 'portrait' });
+        shape.props.onSelect('square');
+        expect(a.store.setCoverShape).toHaveBeenCalledWith('square');
+        const corners = byId(page, 'gg:personalize:coverCorners');
+        expect(corners.props).toMatchObject({ label: 'Cover corners', description: 'How round the covers in the Home row are.', options: ['round', 'half', 'square'], labels: { round: 'Round', half: 'Half', square: 'Square' }, value: 'round' });
+        corners.props.onSelect('half');
+        expect(a.store.setCoverCorners).toHaveBeenCalledWith('half');
+    });
+});
+
+describe('HowLongToBeat time (#97)', () => {
+    it('offers the time while HowLongToBeat is featured, writing through the store', () => {
+        const a = actions();
+        const page = GamePage({ v: values(), a });
+        const row = byId(page, 'gg:game-page:hltbTier');
+        expect(row.props).toMatchObject({ label: 'HowLongToBeat time', options: ['main', 'mainExtras', 'completionist'], labels: { main: 'Main', mainExtras: 'Main + Extras', completionist: '100%' }, value: 'main' });
+        row.props.onSelect('completionist');
+        expect(a.store.setHltbTier).toHaveBeenCalledWith('completionist');
+    });
+    it('hides it when something else is featured', () => {
+        const v = values({ settings: { ...settings, infoSlots: { ...DEFAULT_SLOTS, featured: 'protondb' } } });
+        expect(ids(GamePage({ v, a: actions() }))).not.toContain('gg:game-page:hltbTier');
+    });
+});
+
+describe('B on the games row (#93)', () => {
+    it('offers Open menu or Go to first game, writing through the store', () => {
+        const a = actions();
+        const row = byId(HomePage({ v: values(), a }), 'gg:home:homeBack');
+        expect(row.props).toMatchObject({ label: 'B on the games row', options: ['menu', 'rowStart'], labels: { menu: 'Open menu', rowStart: 'Go to first game' }, value: 'menu' });
+        row.props.onSelect('rowStart');
+        expect(a.store.setHomeBack).toHaveBeenCalledWith('rowStart');
     });
 });

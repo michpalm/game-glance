@@ -1,3 +1,5 @@
+import { featuredHltb, HLTB_TIER_LABEL } from '../logic/hltbTier';
+import type { HltbTimes, Tier } from '../logic/progress';
 import { formatAchievements, formatHours, minutesToHours } from '../logic/format';
 import { formatLastPlayed } from './recents';
 import { tr } from '../i18n/steamText';
@@ -5,6 +7,7 @@ import type { ProtonTier } from '../logic/protonTier';
 import type { GameInfoSlots } from '../logic/infoSlots';
 import { protonStat } from '../logic/cleanInfo';
 import { orderBySlots } from '../logic/slotStats';
+import { metacriticStat } from '../logic/metacritic';
 
 export interface Chip {
     key: string;
@@ -12,8 +15,10 @@ export interface Chip {
     value: string;
     /** 0..1; drawn as a thin bar under the value. */
     progress?: number;
-    /** A coloured mark before the value, by name (the ProtonDB chip: its rating; homeCss colours it). */
+    /** A coloured mark before the value, by name (ProtonDB: its rating; Metacritic: mc-good/mixed/bad; homeCss colours it). */
     tone?: string;
+    /** Quiet text after the value (Metacritic: "/100"). */
+    suffix?: string;
 }
 
 export interface GameChipInput {
@@ -22,10 +27,15 @@ export interface GameChipInput {
     /** Unix seconds; shown in the eyebrow under the title ("Last played · Today"), no longer as a chip. */
     lastPlayed: number;
     hltbMainHours: number | null;
+    /** The game's HowLongToBeat times, when known: the chip then shows `hltbTier` (#97) instead of the main story. */
+    hltbTimes?: HltbTimes | null;
+    hltbTier?: Tier;
     /** Set for a game new to the library (never played): when it was added. Replaces Played and Last played. */
     addedAt?: number;
     /** The game's ProtonDB rating; null or missing (not a Steam game, no rating, not known yet) leaves the chip out. */
     protonTier?: ProtonTier | null;
+    /** Steam's Metacritic score (logic/metacritic); null or missing leaves the chip out. */
+    metacritic?: number | null;
 }
 
 /** The game's chips: everything it has, in the order of the user's info slots (a slot with nothing to show closes up). */
@@ -44,17 +54,22 @@ export function gameChips(i: GameChipInput & { slots: GameInfoSlots }, now: numb
             progress: Math.min(1, Math.max(0, achieved / total)),
         });
     }
-    if (i.hltbMainHours !== null && i.hltbMainHours > 0) {
+    const tier = i.hltbTier ?? 'main';
+    const shown = i.hltbTimes !== undefined
+        ? featuredHltb(i.hltbTimes, tier)
+        : i.hltbMainHours !== null && i.hltbMainHours > 0 ? { tier: 'main' as Tier, hours: i.hltbMainHours } : null;
+    if (shown) {
         chips.push({
             key: 'hltb',
-            label: 'HLTB main',
-            value: formatHours(i.hltbMainHours, locale),
-            progress: Math.min(1, playedHours / i.hltbMainHours),
+            label: HLTB_TIER_LABEL[shown.tier],
+            value: formatHours(shown.hours, locale),
+            progress: Math.min(1, playedHours / shown.hours),
         });
     } else {
-        chips.push({ key: 'hltb', label: 'HLTB main', value: '—' });
+        chips.push({ key: 'hltb', label: HLTB_TIER_LABEL[tier], value: '—' });
     }
     if (i.protonTier) chips.push(protonStat(i.protonTier));
+    chips.push(metacriticStat(i.metacritic)); // dropped below unless a slot holds it
     return orderBySlots(chips, i.slots);
 }
 

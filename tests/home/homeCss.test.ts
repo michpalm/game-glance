@@ -443,13 +443,13 @@ describe('homeCss', () => {
     it('homeCss sizes the recents row from the card scale: handheld x1.5 and docked x1.6', () => {
         const hand = homeCss(1.5);
         expect(hand).toMatch(/\.gh-recents\s*\{[^}]*top:\s*calc\(478px - var\(--gh-top\)\)\s*!important[^}]*height:\s*210px/);
-        expect(hand).toMatch(/\.gh-cap\s*\{[^}]*height:\s*210px\s*!important[^}]*border-radius:\s*12px/);
+        expect(hand).toMatch(/\.gh-cap\s*\{[^}]*height:\s*210px\s*!important[^}]*border-radius:\s*calc\(12px \* var\(--gh-cover-round, 1\)\)/);
         expect(hand).toMatch(/\.gh-cap-cover\s*\{[^}]*width:\s*140px/);
         expect(hand).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*box-shadow:0 14px 28px -12px rgba\(0,0,0,\.75\)/);
         expect(hand).toMatch(/\.gh-ghost-icon\s*\{[^}]*width:\s*54px/);
         const dock = homeCss(1.6);
         expect(dock).toMatch(/\.gh-recents\s*\{[^}]*top:\s*calc\(464px - var\(--gh-top\)\)\s*!important[^}]*height:\s*224px/);
-        expect(dock).toMatch(/\.gh-cap\s*\{[^}]*height:\s*224px\s*!important[^}]*border-radius:\s*12\.8px/);
+        expect(dock).toMatch(/\.gh-cap\s*\{[^}]*height:\s*224px\s*!important[^}]*border-radius:\s*calc\(12\.8px \* var\(--gh-cover-round, 1\)\)/);
         expect(dock).toMatch(/\.gh-cap-cover\s*\{[^}]*width:\s*149px/);
         expect(dock).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*box-shadow:0 14px 28px -12px rgba\(0,0,0,\.75\)/);
         expect(dock).toMatch(/\.gh-ghost-icon\s*\{[^}]*width:\s*57\.6px[^}]*font-size:\s*32px/);
@@ -475,20 +475,29 @@ describe('homeCss', () => {
         expect(TITLE_BLOCK.titleLines).toBe(2);
         expect(TITLE_BLOCK.maxTitleLines).toBe(3);
     });
+    it('casts the logo shadow on the letters only: a tight three-part stack, no wide soft shadow (#98)', () => {
+        const logo = homeCss().match(/\.gh-logo\s*\{[^}]*\}/)![0];
+        expect(logo.match(/drop-shadow\(/g)!.length).toBe(3);
+        expect(logo).toContain('drop-shadow(0 1.5px 1.5px rgba(0,0,0,.65)) drop-shadow(0 1.5px 8px rgba(0,0,0,.55)) drop-shadow(0 0 25px rgba(0,0,0,.4))');
+        expect(logo).not.toContain('24px');
+    });
+    it('keeps the action row where it was while the logo and eyebrow rise 25 (#98)', () => {
+        expect(homeCss()).toMatch(/\.gh-actions\s*\{[^}]*margin:\s*33px 0 0 0/);
+    });
     describe('title block: fixed from the eyebrow down, the title grows upward', () => {
         it('left column: title slot, eyebrow, actions, each 18 apart (actions add their 8 margin), lower by the chip row and its gap', () => {
             const two = titleBlockLayout(2);
-            expect(two.slotTop).toBe(118 + 69 + 18); // 205: the chip row (69) and its gap moved to the right
-            expect(two.titleTop).toBe(205);
-            expect(two.eyebrowTop).toBe(205 + 116 + 18); // 339
-            expect(two.actionsTop).toBeCloseTo(339 + 14.4 + 18 + 8, 5); // 379.4: where it always was
+            expect(two.slotTop).toBe(118 + 69 + 18 - 25); // 180: the chip row (69) and its gap moved to the right; the logo lifted 25 (#98)
+            expect(two.titleTop).toBe(180);
+            expect(two.eyebrowTop).toBe(180 + 116 + 18); // 314
+            expect(two.actionsTop).toBeCloseTo(314 + 14.4 + 18 + 8 + 25, 5); // 379.4: where it always was
             expect(two.bottom).toBeCloseTo(433.4, 5);
         });
         it('the chips sit at the right with their bottom level with the actions', () => {
             const two = titleBlockLayout(2);
             expect(two.chipsTop + 69).toBeCloseTo(two.bottom, 5);
             const css = homeCss();
-            expect(css).toMatch(/\.gh-chips\s*\{[^}]*position:\s*absolute[^}]*right:\s*0[^}]*top:\s*159\.4px/); // 433.4 - 69 - 205
+            expect(css).toMatch(/\.gh-chips\s*\{[^}]*position:\s*absolute[^}]*right:\s*0[^}]*top:\s*184\.4px/); // 433.4 - 69 - 180
         });
         it('the store pill sits above the chips, or on the action row when the game shows none', () => {
             const two = titleBlockLayout(2);
@@ -545,8 +554,8 @@ describe('homeCss', () => {
         expect(titleBlockBottom()).toBeLessThan(hand);
         // The CSS uses the same metrics.
         const css = homeCss();
-        expect(css).toMatch(/\.gh-title-block\s*\{[^}]*top:\s*calc\(205px - var\(--gh-top\)\)[^}]*gap:\s*18px/);
-        expect(css).toMatch(/\.gh-actions\s*\{[^}]*margin:\s*8px 0 0 0/);
+        expect(css).toMatch(/\.gh-title-block\s*\{[^}]*top:\s*calc\(180px - var\(--gh-top\)\)[^}]*gap:\s*18px/);
+        expect(css).toMatch(/\.gh-actions\s*\{[^}]*margin:\s*33px 0 0 0/); // 8 + the logo lift (25)
         expect(css).toMatch(/\.gh-btn\s*\{[^}]*height:\s*54px/);
         expect(homeCss(CARD_SCALE_DOCKED)).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*0 14px 28px -12px rgba\(0,0,0,\.75\)/);
     });
@@ -1594,3 +1603,23 @@ describe('calendar day columns', () => {
         expect(css).toMatch(/\.gh-cal-day \.gh-card\s*\{[^}]*top:\s*var\(--gh-card-top, 0px\)/);
     });
 });
+
+describe('Metacritic chip (mock-up C)', () => {
+    const css = homeCss();
+    const all = rules(css);
+    it("the chip's square wears Metacritic's band colour", () => {
+        for (const [tone, colour] of Object.entries({ 'mc-good': '#66cc33', 'mc-mixed': '#ffcc33', 'mc-bad': '#ff4b3e' })) {
+            const mark = all.find(([sel]) => sel.some((s) => s.endsWith(`.gh-chip[data-tone="${tone}"] .gh-chip-mark`)));
+            expect(mark?.[1], tone).toContain(`color: ${colour}`);
+        }
+    });
+    it('the /100 is quiet: smaller and dimmed after the score', () => {
+        const of = ruleFor(css, '.gh-chip-of');
+        expect(of).toContain('opacity: .55');
+        expect(of).toContain('font-size: 14px');
+    });
+    it('fades with the other chips while opening (its label and value are twins)', () => {
+        expect(css).toContain('.gh-chip[data-chip="metacritic"] .gh-chip-label');
+    });
+});
+

@@ -87,3 +87,29 @@ describe('gameChips: ordered by the slots', () => {
         expect(gameChips(base, NOW, 'en-US').map((c) => c.key)).toEqual(['played', 'achievements', 'hltb']);
     });
 });
+
+describe('the HowLongToBeat chip follows the chosen time (#97)', () => {
+    it('shows the chosen tier from the game\'s times, falling back when missing', () => {
+        const base = { playedMinutes: 600, achievements: null, lastPlayed: 0, hltbMainHours: 30, slots: DEFAULT_SLOTS };
+        const chip = (tier: any, times: any) => gameChips({ ...base, hltbTimes: times, hltbTier: tier }, 0, 'en').find(c => c.key === 'hltb');
+        expect(chip('completionist', { main: 30, mainExtras: 52, completionist: 86 })).toMatchObject({ label: 'HLTB 100%', progress: 10 / 86 });
+        expect(chip('completionist', { main: 30, mainExtras: null, completionist: null })).toMatchObject({ label: 'HLTB main' });
+        expect(chip('mainExtras', null)).toEqual({ key: 'hltb', label: 'HLTB + Extras', value: '—' });
+    });
+});
+
+describe('the Metacritic chip', () => {
+    const base = { playedMinutes: 60, achievements: null, lastPlayed: 0, hltbMainHours: null };
+    const slots = { stats: ['played', 'metacritic', null] as ['played', 'metacritic', null], featured: null };
+    it('shows Steam\'s score in its slot, with the /100 and its band', async () => {
+        const { gameChips } = await import('../../src/home/chips');
+        const chips = gameChips({ ...base, metacritic: 86, slots }, 0, 'en');
+        expect(chips.map((c) => c.key)).toEqual(['played', 'metacritic']);
+        expect(chips[1]).toMatchObject({ label: 'Metacritic', value: '86', suffix: '/100', tone: 'mc-good' });
+    });
+    it('keeps an empty chip when the game has no score (Michael, 2026-11-27)', async () => {
+        const { gameChips } = await import('../../src/home/chips');
+        expect(gameChips({ ...base, metacritic: null, slots }, 0, 'en')[1]).toEqual({ key: 'metacritic', label: 'Metacritic', value: '—' });
+    });
+});
+

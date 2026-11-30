@@ -8,6 +8,10 @@ import { RecommendedRow, recommendedRowOf } from '../home/recommendedRow';
 import { PageShading, pageShadingOf } from '../home/pageShading';
 import { RowStyle, rowStyleOf } from '../home/recentsLayout';
 import { TitleSize, titleSizeOf } from '../home/titleSize';
+import { CoverCorners, coverCornersOf, CoverShape, coverShapeOf } from '../home/coverLook';
+import { HomeBack, homeBackOf } from '../home/homeBack';
+import { DEFAULT_LIBRARY_STATS, libraryStatsOf, type LibraryStatId } from '../library/libraryStats';
+import { Tier, tierOf } from '../logic/progress';
 import { AccentChoice, accentColorOf, AccentMode, accentModeOf } from '../home/accentChoice';
 import { DEFAULT_ACCENT } from '../home/accent';
 import { backendKv, KvBackend } from './kv';
@@ -27,8 +31,10 @@ export interface Settings {
     homeStatusBar: boolean; // Spotlight Home's status bar: clock, battery and connection in Steam's top strip
     homeExpandedControls: boolean; // opt-in Home footer styling and focus-only status items
     chromeEveryPage: boolean; // opt-in: the status bar and footer on every Steam page, not only Home
-    libraryPage: boolean; // Reserved for the in-progress Library; always false until it is ready
-    mediaPage: boolean; // Deprecated compatibility field; Game Glance Media is always enabled
+    libraryPage: boolean; // Game Glance's Library in place of Steam's tabbed Library (in progress; off by default)
+    mediaPage: boolean; // Game Glance's Media in place of Steam's (on by default; a switch since 2026-11-29)
+    downloadsPage: boolean; // Game Glance's Downloads in place of Steam's (on by default)
+    storagePage: boolean; // Navigate's Storage opens Game Glance's Storage screen; off: Steam's own Storage settings
     settingsPage: boolean; // Game Glance's Settings home in place of Steam's bare /settings (spec 2026-11-19-settings-home-design)
     statusAvatar: boolean; // Kept for older builds.
     profileStyle?: ProfileStyle;
@@ -48,12 +54,18 @@ export interface Settings {
     pageShading: PageShading; // the shading over the art on Home and the game page: 'bottom' (the bottom half) or 'none'
     feedTabs: FeedTabs; // Home's feed tabs shown (What's new, Friends, Recommended); a tab that is off loads nothing
     infoSlots: GameInfoSlots; // which stats Home's chips and the game page show, in what order; ProtonDB is asked only while it is in a slot
+    coverShape: CoverShape; // the Home row's covers: Steam's tall covers or squares (home/coverLook)
+    coverCorners: CoverCorners; // how round the Home row's covers are: 'round' (as always), 'half' or 'square'
+    hltbTier: Tier; // the HowLongToBeat time a featured HowLongToBeat stat shows (logic/hltbTier)
+    homeBack: HomeBack; // B on Home's games row: open the menu, or go to the first game (home/homeBack)
+    libraryStats: LibraryStatId[]; // the Library page's stats, up to six, fixed order (library/libraryStats)
+    libraryCollections: boolean; // the Library page's collection pills above the logo
     screensaver: ScreensaverOptions; // Steam's screensaver drawn by Game Glance (screensaver/options)
     achievementPins: Record<string, number[]>; // the menu's Achievements page: per "<appId>:<setId>", pinned internal_keys, oldest first (menu/achievementPins)
 }
 
 const KEY = 'settings';
-const DEFAULTS: Settings = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, settingsPage: true, statusAvatar: false, gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: DEFAULT_ACCENT, storePill: true, familyPill: true, playerCountPill: true, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: FEED_TABS_DEFAULT, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext' };
+const DEFAULTS: Settings = { enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, downloadsPage: true, storagePage: true, settingsPage: true, statusAvatar: false, gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: DEFAULT_ACCENT, storePill: true, familyPill: true, playerCountPill: true, homeRow: RECENT_ROW, homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: FEED_TABS_DEFAULT, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu', libraryStats: [...DEFAULT_LIBRARY_STATS], libraryCollections: true };
 
 export function createSettingsStore(kv: KvBackend) {
     let current: Settings = { ...DEFAULTS };
@@ -61,7 +73,9 @@ export function createSettingsStore(kv: KvBackend) {
     const object = (value: unknown): Record<string, unknown> =>
         value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
     // Save only the explicit change over retained raw values: an older version must not erase future preferences.
-    const persist = async (change: Partial<Settings>) => {
+    /** Stored beside the settings: Media's switch was chosen since it began to work (rc.5). */
+    type Stored = Partial<Settings> & { mediaPageChosen?: boolean };
+    const persist = async (change: Stored) => {
         retained = { ...current, ...retained, ...change };
         await kv.set(KEY, retained);
     };
@@ -70,7 +84,7 @@ export function createSettingsStore(kv: KvBackend) {
     return {
         async load(): Promise<void> {
             retained = object(await kv.get(KEY));
-            const raw = retained as Partial<Settings>;
+            const raw = retained as Stored;
             const pick = <K extends keyof Settings>(key: K): Settings[K] =>
                 typeof raw?.[key] === 'boolean' ? (raw[key] as Settings[K]) : DEFAULTS[key];
             current = {
@@ -82,8 +96,11 @@ export function createSettingsStore(kv: KvBackend) {
                 homeStatusBar: pick('homeStatusBar'),
                 homeExpandedControls: pick('homeExpandedControls'),
                 chromeEveryPage: pick('chromeEveryPage'),
-                libraryPage: false,
-                mediaPage: true,
+                libraryPage: pick('libraryPage'),
+                // Before rc.5 the Media switch did nothing and old installs may hold a stale false: only a choice made since counts.
+                mediaPage: raw?.mediaPageChosen === true ? pick('mediaPage') : true,
+                downloadsPage: pick('downloadsPage'),
+                storagePage: pick('storagePage'),
                 settingsPage: pick('settingsPage'),
                 statusAvatar: pick('statusAvatar'),
                 profileStyle: raw.profileStyle && PROFILE_STYLES.includes(raw.profileStyle)
@@ -106,6 +123,12 @@ export function createSettingsStore(kv: KvBackend) {
                 infoSlots: infoSlotsOf(raw?.infoSlots),
                 screensaver: readScreensaverOptions(raw?.screensaver),
                 achievementPins: achievementPinsOf(raw?.achievementPins),
+                coverShape: coverShapeOf(raw?.coverShape),
+                coverCorners: coverCornersOf(raw?.coverCorners),
+                hltbTier: tierOf(raw?.hltbTier),
+                homeBack: homeBackOf(raw?.homeBack),
+                libraryStats: libraryStatsOf(raw?.libraryStats),
+                libraryCollections: typeof raw?.libraryCollections === 'boolean' ? raw.libraryCollections : true,
             };
             emit();
         },
@@ -202,16 +225,24 @@ export function createSettingsStore(kv: KvBackend) {
             await persist({ chromeEveryPage });
         },
         async setLibraryPage(libraryPage: boolean): Promise<void> {
-            void libraryPage;
-            current = { ...current, libraryPage: false };
+            current = { ...current, libraryPage };
             emit();
-            await persist({ libraryPage: false });
+            await persist({ libraryPage });
         },
         async setMediaPage(mediaPage: boolean): Promise<void> {
-            void mediaPage;
-            current = { ...current, mediaPage: true };
+            current = { ...current, mediaPage };
             emit();
-            await persist({ mediaPage: true });
+            await persist({ mediaPage, mediaPageChosen: true });
+        },
+        async setDownloadsPage(downloadsPage: boolean): Promise<void> {
+            current = { ...current, downloadsPage };
+            emit();
+            await persist({ downloadsPage });
+        },
+        async setStoragePage(storagePage: boolean): Promise<void> {
+            current = { ...current, storagePage };
+            emit();
+            await persist({ storagePage });
         },
         async setSettingsPage(settingsPage: boolean): Promise<void> {
             current = { ...current, settingsPage };
@@ -249,6 +280,36 @@ export function createSettingsStore(kv: KvBackend) {
             current = { ...current, ...next };
             emit();
             await persist(next);
+        },
+        async setCoverShape(coverShape: CoverShape): Promise<void> {
+            current = { ...current, coverShape: coverShapeOf(coverShape) };
+            emit();
+            await persist({ coverShape: current.coverShape });
+        },
+        async setCoverCorners(coverCorners: CoverCorners): Promise<void> {
+            current = { ...current, coverCorners: coverCornersOf(coverCorners) };
+            emit();
+            await persist({ coverCorners: current.coverCorners });
+        },
+        async setHltbTier(hltbTier: Tier): Promise<void> {
+            current = { ...current, hltbTier: tierOf(hltbTier) };
+            emit();
+            await persist({ hltbTier: current.hltbTier });
+        },
+        async setHomeBack(homeBack: HomeBack): Promise<void> {
+            current = { ...current, homeBack: homeBackOf(homeBack) };
+            emit();
+            await persist({ homeBack: current.homeBack });
+        },
+        async setLibraryStats(libraryStats: LibraryStatId[]): Promise<void> {
+            current = { ...current, libraryStats: libraryStatsOf(libraryStats) };
+            emit();
+            await persist({ libraryStats: current.libraryStats });
+        },
+        async setLibraryCollections(libraryCollections: boolean): Promise<void> {
+            current = { ...current, libraryCollections };
+            emit();
+            await persist({ libraryCollections });
         },
         async setTitleSize(titleSize: TitleSize): Promise<void> {
             current = { ...current, titleSize: titleSizeOf(titleSize) };

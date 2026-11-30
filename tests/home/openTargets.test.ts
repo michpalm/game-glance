@@ -79,8 +79,10 @@ for (const look of ['spotlight', 'clean'] as const) {
             near(t.store.y, r.store.y + pillMoved, 'store.y');
             // The title block grows upward: its eyebrow sits at the bottom, the title above it.
             near(t.eyebrowBottomLeft.x, r.eyebrow.x, 'eyebrow x');
-            near(t.eyebrowBottomLeft.y, r.eyebrow.y + r.eyebrow.h, 'eyebrow bottom');
-            near(t.titleBottomLeft.y, r.title.y + r.title.h, 'title bottom');
+            // Recorded with the block 36 above the Play row; the Spotlight look now leaves 61 (#98: the logo lifted).
+            const titleMoved = look === 'spotlight' ? (PAGE_LAYOUT.titleGap - 36) * t.d : 0;
+            near(t.eyebrowBottomLeft.y, r.eyebrow.y + r.eyebrow.h - titleMoved, 'eyebrow bottom');
+            near(t.titleBottomLeft.y, r.title.y + r.title.h - titleMoved, 'title bottom');
             if (look === 'spotlight') {
                 nearBox(t.shells[0], r.card0, 'info card');
                 nearBox(t.shells[1], r.card1, 'HLTB card');

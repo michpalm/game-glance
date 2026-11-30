@@ -104,6 +104,16 @@ describe('in-game page', () => {
         other.action('in-game:achievements').props.onAction();
         expect(other.handoff).toHaveBeenCalledWith({ kind: 'game-action', appId: 1057090, gameId: '1057090', actionId: 'achievements' });
     });
+    it('opens Game Glance\'s Controller page from its tile, non-Steam games included; without one, Steam\'s page', () => {
+        const openController = vi.fn();
+        const h = harness({ openController, game: { ...ori, kind: 'non-steam' } });
+        h.action('in-game:controller').props.onAction();
+        expect(openController).toHaveBeenCalledTimes(1);
+        expect(h.handoff).not.toHaveBeenCalled();
+        const plain = harness();
+        plain.action('in-game:controller').props.onAction();
+        expect(plain.handoff).toHaveBeenCalledWith({ kind: 'game-action', appId: 1057090, gameId: '1057090', actionId: 'controller' });
+    });
     it('asks once before exiting the game', () => {
         const first = harness();
         first.action('in-game:exit').props.onAction();

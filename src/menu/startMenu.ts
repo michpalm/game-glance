@@ -39,7 +39,11 @@ interface Options {
     discover(): NativeBindings | null;
     masterReady?: Promise<void>;
     openNativeMenu?(): Promise<void>;
+    /** After a failed opening (Steam's menu is shown instead), the menu restarts after this delay. */
+    restartDelayMs?: number;
 }
+/** A failed opening (a race with Steam's menu window, say) restarts the menu this many times per load. */
+const MAX_RESTARTS = 3;
 function inputActive(): boolean {
     const root = globalThis as typeof globalThis & { SteamUIStore?: { WindowStore?: { GamepadUIMainWindowInstance?: NativeInputOwner } } };
     return menuInputActive(root.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance);
@@ -65,7 +69,18 @@ export function startMenu(options?: Partial<Options>): Stop {
     let state = defaultMenuState();
     const listeners = new Set<Stop>();
     const subscribe = (fn: Stop) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
-    const dispatch = (event: MenuEvent) => { state = reduceMenu(state, event); listeners.forEach(fn => fn()); };
+    let restarts = 0;
+    const restartDelay = options?.restartDelayMs ?? 1500;
+    const dispatch = (event: MenuEvent) => {
+        const was = state.phase;
+        state = reduceMenu(state, event); listeners.forEach(fn => fn());
+        // One failed opening used to leave Steam's menu in place until Game Glance reloaded.
+        if (state.phase === 'failed' && was !== 'failed' && restarts < MAX_RESTARTS) {
+            restarts++;
+            const failed = controller;
+            setTimeout(() => { if (alive && controller === failed && state.phase === 'failed') { release(); reconcile(); } }, restartDelay);
+        }
+    };
     const recover = () => controller && state.phase !== 'failed' && state.phase !== 'disabled' ? controller.handoff({ kind: 'main-menu' }) : fallback();
     recovery = recover;
     function release() {

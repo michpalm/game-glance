@@ -1,7 +1,7 @@
 import { memoDetails } from './detailsMemo';
 
 export interface SteamStores {
-    details(appId: number): { libraryAssets?: { strHeroImage?: string; strHeaderImage?: string; strLogoImage?: string } } | undefined;
+    details(appId: number): { libraryAssets?: LibraryAssetsLike } | undefined;
     overview(appId: number): { header_filename?: string; library_capsule_filename?: string; app_type?: number; rt_custom_image_mtime?: number } | undefined;
     /** Steam's own landscape (header) art list for the app, custom art first; root-relative or absolute urls. */
     landscape?(appId: number): string[] | undefined;
@@ -53,6 +53,21 @@ export function guessedHeroUrls(appId: number): string[] {
     return [`${ASSETS}/${appId}/library_hero.jpg`, `https://shared.steamstatic.com/store_item_assets/steam/apps/${appId}/library_hero.jpg`];
 }
 
+/** Steam's library assets as Game Glance reads them: stable Steam names the hero's file (`strHeroImage`); the 2026-11 beta gives its url (`strHeroURL`). */
+export interface LibraryAssetsLike { strHeroImage?: string; strHeroURL?: string; strHeaderImage?: string; strLogoImage?: string }
+
+/** The game's own hero: stable Steam's hashed file name first, else the beta's full url; [] when neither is known yet. */
+function heroAssetUrls(appId: number, assets: LibraryAssetsLike | undefined | null): string[] {
+    if (typeof assets?.strHeroImage === 'string' && assets.strHeroImage.length > 0) return toUrls(appId, [assets.strHeroImage]);
+    if (typeof assets?.strHeroURL === 'string' && assets.strHeroURL.length > 0) return [absolute(assets.strHeroURL)];
+    return [];
+}
+
+/** Whether Steam has told us the game's hero (either field): until then a fallback is shown but not kept. */
+export function hasHeroAsset(assets: LibraryAssetsLike | undefined | null): boolean {
+    return heroAssetUrls(0, assets).length > 0;
+}
+
 /**
  * Hero first: it is the widest. Custom (SteamGridDB) hero art first (`appStore.GetCustomHeroImageURLs`, probed on
  * the Ally: `/customimages/<id>_hero.jpg|.png`, listed whenever the game has any custom art, so a listed file may
@@ -61,10 +76,10 @@ export function guessedHeroUrls(appId: number): string[] {
  */
 export function heroUrls(appId: number, stores: SteamStores): string[] {
     const custom = listed(() => stores.customHero?.(appId));
-    const hero = guarded(() => stores.details(appId))?.libraryAssets?.strHeroImage;
+    const hero = heroAssetUrls(appId, guarded(() => stores.details(appId))?.libraryAssets);
     const overview = guarded(() => stores.overview(appId));
-    const guessed = !hero && overview?.app_type === GAME_APP_TYPE ? guessedHeroUrls(appId) : [];
-    return [...new Set([...custom, ...toUrls(appId, [hero]), ...guessed, ...toUrls(appId, [overview?.header_filename, overview?.library_capsule_filename])])];
+    const guessed = hero.length === 0 && overview?.app_type === GAME_APP_TYPE ? guessedHeroUrls(appId) : [];
+    return [...new Set([...custom, ...hero, ...guessed, ...toUrls(appId, [overview?.header_filename, overview?.library_capsule_filename])])];
 }
 
 /**
@@ -100,7 +115,18 @@ export function logoUrls(appId: number, stores: SteamStores): string[] {
     return [...new Set([...custom, ...toUrls(appId, [logo]), ...remote])];
 }
 
+/** Custom (SteamGridDB) portrait art only (`appStore.GetCustomVerticalCapsuleURLs`): [] without any. */
+export function customCapsuleUrls(appId: number, stores: SteamStores): string[] {
+    return listed(() => stores.customCapsule?.(appId));
+}
+
 /** Custom portrait art first (`appStore.GetCustomVerticalCapsuleURLs`: `/customimages/<id>p.jpg|.png`), then the assets. */
+/** A cover's sources apart (the Library's choice, library/libraryCover): custom files, Steam's tall cover, its wide header. */
+export function capsuleParts(appId: number, stores: SteamStores): { custom: string[]; tall: string[]; wide: string[] } {
+    const overview = guarded(() => stores.overview(appId));
+    return { custom: listed(() => stores.customCapsule?.(appId)), tall: toUrls(appId, [overview?.library_capsule_filename]), wide: toUrls(appId, [overview?.header_filename]) };
+}
+
 export function capsuleUrls(appId: number, stores: SteamStores): string[] {
     const custom = listed(() => stores.customCapsule?.(appId));
     const overview = guarded(() => stores.overview(appId));

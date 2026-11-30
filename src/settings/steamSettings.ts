@@ -1,9 +1,10 @@
 import { callable } from '@decky/api';
+import { findSteamExport } from '../steam/lookup';
 import { getSteamLanguage } from '../data/steam';
 import { statusState } from '../home/statusStore';
 import type { SettingsSnapshot } from './settingsGlance';
 
-type Live = Pick<SettingsSnapshot, 'display' | 'audio' | 'bluetooth'>;
+type Live = Pick<SettingsSnapshot, 'display' | 'audio' | 'bluetooth' | 'refreshRates' | 'hdrCapable'>;
 export interface SettingsReaders {
     /** Plain field reads from Steam's stores; never throws. */
     readNow(): SettingsSnapshot;
@@ -11,6 +12,8 @@ export interface SettingsReaders {
     readLive(): Promise<Live>;
     /** The first connected controller's type and index, for Steam's Controllers route; null when none. */
     firstController(): { type: number; index: number } | null;
+    /** Changes one of Steam's client settings through Steam's own setter (settingsStore.GetClientSetting); false when it can't. */
+    write(key: string, value: boolean | number): boolean;
 }
 export interface SettingsBackend {
     pairedDevices(): Promise<unknown>;
@@ -35,7 +38,25 @@ function withLimit<T>(work: () => Promise<T>, ms: number): Promise<T | null> {
  * friendStore and ControllerStore, plus two reads whose sources were checked in sp.js (display manager state, audio
  * devices). Nothing here changes a setting.
  */
-export function createSettingsReaders(globals: Obj, backend: SettingsBackend, timeoutMs = 3000): SettingsReaders {
+type GamescopeService = { GetState?(request: object): Promise<{ BSuccess?(): boolean; Body?(): { toObject?(): unknown } }> };
+/**
+ * Steam's Gamescope service (the menu's Performance page finds it the same way): its state lists the display's refresh
+ * rates and whether Steam can switch them, as Steam's own refresh-rate control reads them.
+ */
+async function readGamescope(service: GamescopeService | undefined): Promise<{ refreshRates: number[] | null; hdrCapable: boolean | null } | null> {
+    const reply = await service?.GetState?.({});
+    if (!reply?.BSuccess?.()) return null;
+    const state = obj((reply.Body?.()?.toObject?.() as Obj | undefined)?.state);
+    if (!state) return null;
+    const display = obj(state.active_display_info);
+    const rates = display?.supported_refresh_rates;
+    return {
+        refreshRates: state.is_refresh_rate_switching_supported === true && Array.isArray(rates) ? rates.filter((r): r is number => typeof r === 'number' && Number.isFinite(r) && r > 0) : null,
+        hdrCapable: typeof display?.is_hdr_capable === 'boolean' ? display.is_hdr_capable : null,
+    };
+}
+
+export function createSettingsReaders(globals: Obj, backend: SettingsBackend, timeoutMs = 3000, gamescope: () => unknown = () => undefined): SettingsReaders {
     const g = (key: string) => safe(() => globals[key]);
     const controllerList = () => safe(() => obj(g('ControllerStore'))?.m_controllerList) as Obj[] | undefined;
 
@@ -50,6 +71,8 @@ export function createSettingsReaders(globals: Obj, backend: SettingsBackend, ti
             const tz = safe(() => obj(store.m_strTimeZoneID)?.m_currentValue);
             if (typeof tz === 'string' && tz) snap.timeZone = tz;
         }
+        const battery = safe(() => obj(obj(g('SystemPowerStore'))?.batteryState)?.bHasBattery);
+        if (typeof battery === 'boolean') snap.battery = battery;
         const user = obj(safe(() => obj(g('App'))?.m_CurrentUser));
         if (user) {
             const members = safe(() => user.rgFamilyGroupMembers);
@@ -118,8 +141,25 @@ export function createSettingsReaders(globals: Obj, backend: SettingsBackend, ti
     return {
         readNow: () => safe(readNow) ?? {},
         async readLive() {
-            const [display, audio, bluetooth] = await Promise.all([withLimit(readDisplay, timeoutMs), withLimit(readAudio, timeoutMs), withLimit(readPaired, timeoutMs)]);
-            return { display: display ?? null, audio: audio ?? null, bluetooth: bluetooth ?? null };
+            const [display, audio, bluetooth, gs] = await Promise.all([withLimit(readDisplay, timeoutMs), withLimit(readAudio, timeoutMs), withLimit(readPaired, timeoutMs),
+                withLimit(() => readGamescope(safe(gamescope) as GamescopeService | undefined), timeoutMs)]);
+            return { display: display ?? null, audio: audio ?? null, bluetooth: bluetooth ?? null, refreshRates: gs?.refreshRates ?? null, hdrCapable: gs?.hdrCapable ?? null };
+        },
+        write(key, value) {
+            try {
+                // The UI scale is not a client setting: Steam's Display page calls its Window functions (sp.js).
+                if (key === 'ui:auto-scale' || key === 'ui:scale') {
+                    const w = obj(obj(g('SteamClient'))?.Window) as { SetGamepadUIAutoDisplayScale?(v: boolean): void; SetGamepadUIManualDisplayScaleFactor?(v: number): void } | undefined;
+                    if (key === 'ui:auto-scale' && typeof value === 'boolean' && typeof w?.SetGamepadUIAutoDisplayScale === 'function') { w.SetGamepadUIAutoDisplayScale(value); return true; }
+                    if (key === 'ui:scale' && typeof value === 'number' && typeof w?.SetGamepadUIManualDisplayScaleFactor === 'function') { w.SetGamepadUIManualDisplayScaleFactor(value); return true; }
+                    return false;
+                }
+                const store = obj(g('settingsStore')) as { GetClientSetting?(k: string): unknown } | undefined;
+                const pair = store?.GetClientSetting?.(key) as [unknown, ((v: unknown) => unknown) | undefined] | undefined;
+                if (typeof pair?.[1] !== 'function') return false;
+                pair[1](value);
+                return true;
+            } catch { return false; }
         },
         firstController() {
             const c = controllerList()?.find(x => typeof x?.eControllerType === 'number' && typeof x?.nControllerIndex === 'number');
@@ -139,6 +179,6 @@ export function sharedSettingsReaders(): SettingsReaders {
         pairedDevices: () => paired(),
         controllerBatteries: () => statusState().controllers.map(c => ({ name: c.name, percent: c.percent })),
         language: () => language,
-    });
+    }, 3000, () => findSteamExport((v: any) => typeof v?.GetState === 'function' && typeof v.RegisterForNotifyStateChanged === 'function' && String(v.GetState).includes('Gamescope.GetState#1')));
     return shared;
 }

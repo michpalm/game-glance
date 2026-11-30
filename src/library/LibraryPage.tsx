@@ -1,11 +1,14 @@
 import { DialogButton, Focusable, Menu, MenuItem, Navigation, showContextMenu } from '@decky/ui';
+import { CHEVRON_LEFT, CHEVRON_RIGHT } from '../contextMenus/icons';
+import { backOnCancel } from '../contextMenus/pageCancel';
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { LOG_PREFIX } from '../constants';
 import { settings, useSettings } from '../data/settings';
 import { NAV_MAINTAIN_X } from '../home/focusZones';
 import { useProton } from '../data/useProton';
 import type { ProtonResult } from '../data/protondb';
-import { browserStores, capsuleUrls, heroUrls } from '../home/artwork';
+import { browserStores, capsuleParts, capsuleUrls, customArtVersion, heroUrls } from '../home/artwork';
+import { isSquareArt, knownSquare, rememberSquare } from '../home/coverLook';
 import { knownLogo, type LogoChoice } from '../home/logo';
 import { logoList, resolveLogo } from '../home/logoArt';
 import { logoStyle } from '../components/GameTitle';
@@ -22,7 +25,11 @@ import { initialTab, libraryMemory, restoreFocus } from './libraryState';
 import { libraryStyles } from './libraryStyles';
 import { sharedLibraryBindings, type LibraryBindings } from './steamLibrary';
 import { useSettled } from './useSettled';
-import { ProtonMark } from '../home/ProtonMark';
+import { homeCanvas } from '../home/scale';
+import { titleScale } from '../home/titleSize';
+import { libraryMenuRows, toggleLibraryStat, type LibraryStatId } from './libraryStats';
+import { libraryCover, type LibraryCoverArt } from './libraryCover';
+import { ValueMark, ValueSuffix } from '../home/ProtonMark';
 import { warmProton, type ProtonWarmDeps } from '../home/warmup';
 import { knownSpace, warmSpace, type SpaceWarmDeps } from './librarySpace';
 import { protonGames } from '../data/protonGame';
@@ -35,17 +42,28 @@ type AnyComponent = ComponentType<Record<string, unknown>>;
 const Button = DialogButton as unknown as AnyComponent;
 const Area = Focusable as unknown as AnyComponent;
 
-/** The covers' grid (mock-up L11): 13 covers of 120 × 180 units a row; only rows near the highlight are mounted. */
+/** The covers' grid (mock-up L11): 13 covers of 120 × 180 units a row at the smallest; only rows near the highlight are mounted. */
 export const GRID = { cols: 13, coverW: 120, coverH: 180, gap: 14, windowRowsBefore: 3, windowRowsAfter: 4 };
-const ROW_H = GRID.coverH + GRID.gap;
+
+export interface LibraryGrid { cols: number; coverW: number; coverH: number; gap: number }
+
+/**
+ * 10 covers a row, lined up with the tabs on both sides (Michael, 2026-11-27, round 3: bigger covers; the footer may cut
+ * the second row, which shows there is more). The page's units follow the window's width, so this holds on every screen.
+ * Kept a function of the window so a later size rule needs no change at its callers. Pure.
+ */
+export function libraryGrid(_width: number, _height: number): LibraryGrid {
+    return { cols: 10, coverW: 158, coverH: 238, gap: 16 };
+}
+const DEFAULT_GRID = libraryGrid(1920, 1080);
 /** The Library shows hero/logo art, achievements and HowLongToBeat only (ProtonDB follows Home's Game info slot rule). */
 const LIBRARY_WARM = { pills: false, cardArt: false, descriptions: false, players: false };
 
 /** The rows to mount around the highlighted cover; `last` is -1 for an empty list. */
-export function visibleRows(focusIndex: number, total: number): { first: number; last: number } {
-    const lastRow = Math.ceil(total / GRID.cols) - 1;
+export function visibleRows(focusIndex: number, total: number, cols: number = GRID.cols): { first: number; last: number } {
+    const lastRow = Math.ceil(total / cols) - 1;
     if (lastRow < 0) return { first: 0, last: -1 };
-    const row = Math.min(lastRow, Math.max(0, Math.floor(focusIndex / GRID.cols)));
+    const row = Math.min(lastRow, Math.max(0, Math.floor(focusIndex / cols)));
     return { first: Math.max(0, row - GRID.windowRowsBefore), last: Math.min(lastRow, row + GRID.windowRowsAfter) };
 }
 
@@ -62,19 +80,49 @@ export function keepCoverInView(grid: { scrollTop: number; getBoundingClientRect
 }
 const RING_ROOM = 10;
 /** The grid runs under Steam's footer: a focused cover stays this many page units above the screen's bottom (PS5 check). */
-const FOOTER_ROOM = 72; // just above the footer bar (Michael: 120 jumped too far)
-const footerRoomPx = (el: HTMLElement) => Math.round(FOOTER_ROOM * ((el.ownerDocument?.defaultView?.innerWidth ?? 1920) / 1920));
+/** Michael: 120 jumped too far; 52 let the 10-a-row highlight cut into the footer (PS5, 2026-11-27): the bar's ~45 units, the ring and air. */
+export const LIBRARY_FOOTER_ROOM = 76;
+const FOOTER_ROOM = LIBRARY_FOOTER_ROOM;
+type Win = { innerWidth: number; innerHeight: number; document: { elementFromPoint(x: number, y: number): unknown } };
+type Measured = { getBoundingClientRect(): { top: number; height: number }; parentElement: Measured | null };
+/**
+ * Room for Steam's footer: the bar as Steam draws it (its height does not follow the page's width: on the Ally handheld
+ * it is 40 of 466 px, more than the scaled 33, and covers cut into it; Michael, 2026-11-29), plus air for the ring; never
+ * less than the scaled room checked on the TV and PS5.
+ */
+export function footerRoomPx(win: Win | null | undefined): number {
+    const w = win?.innerWidth ?? 1920, h = win?.innerHeight ?? 1080;
+    const scaled = Math.round(FOOTER_ROOM * (w / 1920));
+    try {
+        let at = win?.document.elementFromPoint(w / 2, h - 4) as Measured | null;
+        let top: number | null = null;
+        // The outermost box at the bottom that is still a bar (under a third of the screen tall).
+        for (; at; at = at.parentElement) {
+            const r = at.getBoundingClientRect();
+            if (r.height >= h / 3) break;
+            top = r.top;
+        }
+        return top === null ? scaled : Math.max(scaled, Math.round(h - top + 10));
+    } catch { return scaled; }
+}
 
 /** An image tried url by url (as Downloads' FallbackImg), loaded lazily; `fallback` once none loads. */
-export function CoverImg({ urls, className, alt = '', fallback = null, lazy = false }: { urls: string[]; className?: string; alt?: string; fallback?: ReactNode; lazy?: boolean }) {
+export function CoverImg({ urls, className, alt = '', fallback = null, lazy = false, onLoaded }: { urls: string[]; className?: string; alt?: string; fallback?: ReactNode; lazy?: boolean; onLoaded?(url: string, natural: { width: number; height: number }): void }) {
     const [at, setAt] = useState(0);
     const src = urls[at];
     if (!src) return <>{fallback}</>;
-    return <img className={className} src={src} alt={alt} loading={lazy ? 'lazy' : undefined} onError={() => setAt(at + 1)} />;
+    return <img className={className} src={src} alt={alt} loading={lazy ? 'lazy' : undefined} onError={() => setAt(at + 1)}
+        onLoad={onLoaded ? (e) => { const img = e.currentTarget; onLoaded(src, { width: img.naturalWidth, height: img.naturalHeight }); } : undefined} />;
 }
 
 export interface CollectionTile { key: TabKey; name: string; count: number }
 export interface LibraryViewProps {
+    /** The covers' size and count a row (libraryGrid, from the window); the 16:9 grid when absent. */
+    grid?: LibraryGrid;
+    /** The title's scale in the Library's units (libraryLogoScale: Home's size times Title size). */
+    logoScale?: number;
+    /** Collections are shown (settings libraryCollections): their row keeps its height even when empty. */
+    collectionsRow?: boolean;
     tabs: KitTab[];
     tab: TabKey;
     games: LibGame[];
@@ -87,6 +135,10 @@ export interface LibraryViewProps {
     sortLabel: string;
     hero(appId: number): { urls: string[]; soft: boolean };
     cover(appId: number): string[];
+    /** The cover's art with its fit (library/libraryCover: a square custom cover never cut); `cover` alone when absent. */
+    coverArt?(appId: number): LibraryCoverArt;
+    /** Custom art still to be measured has loaded at this size. */
+    onMeasured?(appId: number, url: string, natural: { width: number; height: number }): void;
     onTab(key: TabKey): void;
     onFocus(index: number): void;
     onOpen(game: LibGame): void;
@@ -107,15 +159,26 @@ function HeroArt({ game, hero }: { game: LibGame; hero: LibraryViewProps['hero']
 
 /** The logo's class: a dark one (measured luma under .3) gets a light lift so it reads on dark art. */
 export const logoClass = (luma: number | undefined) => (luma !== undefined && luma < .3 ? 'gg-library-logo gg-library-logo-dark' : 'gg-library-logo');
-/** Home draws logos at 560 × 180 on its 1440-wide canvas; the Library's slot is 0.8 of that in its 1920 units (448 × 144). */
-const LOGO_SCALE = 0.8;
+/** Home draws logos at 560 × 180 on its 1440-wide canvas; before the window is known the Library uses 0.8 of that in its 1920 units. */
+export const LIBRARY_LOGO_SCALE = 0.8;
+/** Home's logo box height in its canvas units (560 × 180). */
+const LOGO_BOX_H = 180;
+
+/**
+ * The Library's title at Home's and the game page's size (Michael, PS5 2026-11-27), times the Title size setting
+ * (`titleK`, home/titleSize): Home's canvas scale expressed in the Library's 1920-wide units. Pure.
+ */
+export function libraryLogoScale(width: number, height: number, titleK: number): number {
+    if (!(width > 0 && height > 0)) return LIBRARY_LOGO_SCALE;
+    return (homeCanvas(width, height).scale / (width / 1920)) * (Number.isFinite(titleK) && titleK > 0 ? titleK : 1);
+}
 const libraryUnit = (n: number) => `calc(var(--gg-d,1px) * ${n})`;
 
 /**
  * The game's logo the way Home draws it (home/logoArt, GameTitle.logoStyle): cropped to its visible part and sized by
  * area, so a logo floating in a big transparent file is not drawn small; the name while none is found.
  */
-export function LibraryLogo({ appId, name }: { appId: number; name: string }) {
+export function LibraryLogo({ appId, name, scale = LIBRARY_LOGO_SCALE }: { appId: number; name: string; scale?: number }) {
     const list = useMemo(() => logoList(appId), [appId]);
     const known = knownLogo(appId, list.key);
     const [found, setFound] = useState<{ appId: number; choice: LogoChoice | null } | null>(null);
@@ -126,16 +189,17 @@ export function LibraryLogo({ appId, name }: { appId: number; name: string }) {
         return () => { live = false; };
     }, [appId, list.key]);
     const choice = known !== undefined ? known : found?.appId === appId ? found.choice : undefined;
-    if (choice === undefined) return <div className="gg-library-logo-slot" />;
-    if (choice === null) return <div className="gg-library-logo-slot"><h2 className="gg-library-name">{name}</h2></div>;
-    return <div className="gg-library-logo-slot">
-        <img className={logoClass(choice.luma)} style={logoStyle(choice, libraryUnit, LOGO_SCALE)} src={choice.src ?? choice.url} alt={name} crossOrigin="anonymous" />
+    const slot = { height: libraryUnit(Math.round(LOGO_BOX_H * scale * 10) / 10) };
+    if (choice === undefined) return <div className="gg-library-logo-slot" style={slot} />;
+    if (choice === null) return <div className="gg-library-logo-slot" style={slot}><h2 className="gg-library-name" style={{ fontSize: libraryUnit(Math.round(55 * scale * 10) / 10) }}>{name}</h2></div>;
+    return <div className="gg-library-logo-slot" style={slot}>
+        <img className={logoClass(choice.luma)} style={logoStyle(choice, libraryUnit, scale)} src={choice.src ?? choice.url} alt={name} crossOrigin="anonymous" />
     </div>;
 }
 
-function GlanceView({ game, glance }: { game: LibGame; glance: Glance | null }) {
+function GlanceView({ game, glance, logoScale, collectionsRow = false }: { game: LibGame; glance: Glance | null; logoScale?: number; collectionsRow?: boolean }) {
     return <div className="gg-library-glance" key={game.appId}>
-        <LibraryLogo appId={game.appId} name={game.name} />
+        <LibraryLogo appId={game.appId} name={game.name} scale={logoScale} />
         {glance && (glance.progress.length > 0 || glance.facts.length > 0) && <div className="gg-library-groups">
             {glance.progress.length > 0 && <div className="gg-library-progress">
                 {glance.progress.map(line => <div className="gg-library-line" key={line.label}>
@@ -145,32 +209,46 @@ function GlanceView({ game, glance }: { game: LibGame; glance: Glance | null }) 
             </div>}
             {glance.facts.length > 0 && <div className="gg-library-facts">{glance.facts.map(f => f.tone
                 ? <span className="gg-pk-fact" key={f.label}><span className="gg-pk-fact-label">{f.label}</span>
-                    <span className="gg-pk-fact-value gg-library-tone" data-tone={f.tone}><span className="gg-library-mark" aria-hidden="true"><ProtonMark /></span>{f.value}</span></span>
+                    <span className="gg-pk-fact-value gg-library-tone" data-tone={f.tone}><span className="gg-library-mark" aria-hidden="true"><ValueMark tone={f.tone} /></span>{f.value}<ValueSuffix prefix="gg-library" suffix={f.suffix} /></span></span>
                 : <Fact key={f.label} label={f.label} value={f.value} />)}</div>}
         </div>}
-        {glance && glance.collections.length > 0 && <div className="gg-library-pills">{glance.collections.map(c => <Pill key={c}>{c}</Pill>)}</div>}
+        {/* While collections are shown, the row keeps its height for a game in none, so the title never moves (Michael, PS5 2026-11-27). */}
+        {glance && (glance.collections.length > 0 || collectionsRow) && <div className="gg-library-pills">{glance.collections.map(c => <Pill key={c}>{c}</Pill>)}</div>}
     </div>;
 }
 
 /** Game Glance's Library (mock-up L11): the highlighted game's hero and facts, the tabs, then the covers. */
 export function LibraryPageView(p: LibraryViewProps) {
+    const coverArtView = (game: LibGame) => {
+        const name = <span className="gg-library-cover-name">{game.name}</span>;
+        const art = p.coverArt?.(game.appId) ?? { urls: p.cover(game.appId), fit: 'crop' as const };
+        if (art.fit === 'whole' && art.urls[0]) return <>
+            <img className="gg-library-cover-blur" src={art.urls[0]} alt="" loading="lazy" />
+            <img className="gg-library-cover-whole" src={art.urls[0]} alt="" loading="lazy" />
+        </>;
+        const measure = art.measure;
+        return <CoverImg urls={art.urls} lazy alt="" fallback={name}
+            onLoaded={measure && p.onMeasured ? (url, natural) => { if (measure.includes(url)) p.onMeasured?.(game.appId, url, natural); } : undefined} />;
+    };
     const coverButton = (game: LibGame, index: number) => <Button key={game.appId} className="gg-library-cover" data-gg-focus={`library:${game.appId}`}
         onClick={() => p.onOpen(game)} onOKActionDescription="Game page" onSecondaryButton={p.onSort} onSecondaryActionDescription="Sort"
         onMenuButton={(evt: { currentTarget?: unknown } | undefined) => p.onGameMenu(game, evt?.currentTarget)} onMenuActionDescription="Game options"
         onFocus={(evt: { currentTarget?: HTMLElement } | undefined) => {
             const el = evt?.currentTarget;
-            if (el) keepCoverInView(el.closest<HTMLElement>('.gg-library-grid'), el, RING_ROOM, footerRoomPx(el));
+            if (el) keepCoverInView(el.closest<HTMLElement>('.gg-library-grid'), el, RING_ROOM, footerRoomPx(el.ownerDocument?.defaultView as unknown as Win));
             p.onFocus(index);
         }} aria-label={game.name}>
-        <CoverImg urls={p.cover(game.appId)} lazy alt="" fallback={<span className="gg-library-cover-name">{game.name}</span>} />
+        {coverArtView(game)}
     </Button>;
-    const { first, last } = visibleRows(p.focusIndex, p.games.length);
+    const grid = p.grid ?? DEFAULT_GRID;
+    const rowH = grid.coverH + grid.gap;
+    const { first, last } = visibleRows(p.focusIndex, p.games.length, grid.cols);
     const rows: ReactNode[] = [];
     for (let r = first; r <= last; r++) {
-        const start = r * GRID.cols;
-        rows.push(<Area key={r} className="gg-library-row" flow-children="row" navEntryPreferPosition={NAV_MAINTAIN_X}>{p.games.slice(start, start + GRID.cols).map((g, i) => coverButton(g, start + i))}</Area>);
+        const start = r * grid.cols;
+        rows.push(<Area key={r} className="gg-library-row" flow-children="row" navEntryPreferPosition={NAV_MAINTAIN_X}>{p.games.slice(start, start + grid.cols).map((g, i) => coverButton(g, start + i))}</Area>);
     }
-    const lastRow = Math.ceil(p.games.length / GRID.cols) - 1;
+    const lastRow = Math.ceil(p.games.length / grid.cols) - 1;
     const tiles = p.tab === 'collections';
     return <PageFrame className="gg-library" title="Library" onBack={p.onBack} onOptions={p.onOptions} optionsLabel="Options"
         onButtonDown={shoulderHandler(p.tabs.map(t => t.key), p.tab, key => p.onTab(key as TabKey))}
@@ -182,24 +260,66 @@ export function LibraryPageView(p: LibraryViewProps) {
                 <HeroArt game={p.settled} hero={p.hero} />
             </> : <div className="gg-pk-shade" />}
         </>}>
-        {p.settled && !tiles && <GlanceView game={p.settled} glance={p.glance} />}
+        {p.settled && !tiles && <GlanceView game={p.settled} glance={p.glance} logoScale={p.logoScale} collectionsRow={p.collectionsRow} />}
         <div className="gg-library-tabs">
             <Tabs tabs={p.tabs} active={p.tab} onChange={key => p.onTab(key as TabKey)} />
             {<span className="gg-library-sort"><span className="gg-library-glyph" aria-hidden="true">X</span>{p.sortLabel}</span>}
         </div>
-        <Area className="gg-library-grid" flow-children="column">
+        <Area className="gg-library-grid" flow-children="column" style={{ '--gg-cover-w': String(grid.coverW), '--gg-cover-h': String(grid.coverH), '--gg-cover-gap': String(grid.gap) }}>
             {tiles
                 ? <Area className="gg-library-row" flow-children="row">{p.collectionTiles.map(t => <Button key={t.key} className="gg-library-col" data-gg-focus={`library:${t.key}`}
                     onClick={() => p.onTab(t.key)} onOKActionDescription="Open">
                     <span className="gg-library-col-name">{t.name}</span><span className="gg-library-col-count">{`${t.count} games`}</span>
                 </Button>)}</Area>
                 : <>
-                    {first > 0 && <div className="gg-library-spacer" style={{ height: `calc(var(--gg-d,1px) * ${first * ROW_H})` }} />}
+                    {first > 0 && <div className="gg-library-spacer" style={{ height: `calc(var(--gg-d,1px) * ${first * rowH})` }} />}
                     {rows}
-                    {last < lastRow && <div className="gg-library-spacer" style={{ height: `calc(var(--gg-d,1px) * ${(lastRow - last) * ROW_H})` }} />}
+                    {last < lastRow && <div className="gg-library-spacer" style={{ height: `calc(var(--gg-d,1px) * ${(lastRow - last) * rowH})` }} />}
                 </>}
         </Area>
     </PageFrame>;
+}
+
+/**
+ * The Library's Options (△), in the look of Game Glance's game menu (Michael, 2026-11-29): the same rows, checks and
+ * chevrons, and a page of its own for the stats (Back returns to the menu), as the game menu's Collections page.
+ * Steam's MenuItem with bInteractableItem keeps the menu open, so a press updates it in place.
+ */
+/** Steam's MenuItem takes a className (the game menu's rows use it); Decky's typing does not list it. MenuRoot: no label row. */
+const Item = MenuItem as unknown as ComponentType<Record<string, unknown>>;
+const Root = Menu as unknown as ComponentType<Record<string, unknown>>;
+export type OptionsPage = 'main' | 'stats';
+export function LibraryOptionsView(p: { page: OptionsPage; stats: readonly LibraryStatId[]; collections: boolean; onPage(page: OptionsPage): void; onNative(): void; onToggle(id: LibraryStatId): void; onCollections(on: boolean): void }) {
+    const { title, rows } = libraryMenuRows(p.stats);
+    const check = (on: boolean) => <span className={`gg-gm-chk${on ? ' on' : ''}`} />;
+    if (p.page === 'stats') return <Root label={null} cancelText="Close">
+        <div className="gg-gm gg-gm-pagehead">{CHEVRON_LEFT}<div><div className="gg-gm-eyebrow">Library</div><div className="gg-gm-title">{title}</div></div></div>
+        <Focusable className="gg-gm-page" flow-children="column" preferredFocus onCancel={backOnCancel(() => p.onPage('main'))}>
+            {rows.map(r => <Item key={r.id} className="gg-gm-row" bInteractableItem disabled={r.disabled} onClick={() => p.onToggle(r.id)}>
+                {check(r.on)}<span className="gg-gm-label">{r.label}</span>
+            </Item>)}
+        </Focusable>
+    </Root>;
+    const shown = rows.filter(r => r.on).length;
+    return <Root label={null} cancelText="Close">
+        <div className="gg-gm gg-gm-pagehead"><div><div className="gg-gm-eyebrow">Game Glance</div><div className="gg-gm-title">Library</div></div></div>
+        <Item className="gg-gm-row" onSelected={p.onNative}><span className="gg-gm-label">Steam's library</span></Item>
+        <Item className="gg-gm-row" bInteractableItem onClick={() => p.onPage('stats')}>
+            <span className="gg-gm-label">Stats shown</span><span className="gg-gm-end">{`${shown} of 6`}{CHEVRON_RIGHT}</span>
+        </Item>
+        <Item className="gg-gm-row" bInteractableItem onClick={() => p.onCollections(!p.collections)}>
+            {check(p.collections)}<span className="gg-gm-label">Collections</span>
+        </Item>
+    </Root>;
+}
+
+/** The live menu: the same rows, following the settings as they change. */
+function LiveLibraryOptions({ onNative }: { onNative(): void }) {
+    const s = useSettings();
+    const [page, setPage] = useState<OptionsPage>('main');
+    return <LibraryOptionsView page={page} onPage={setPage} stats={s.libraryStats} collections={s.libraryCollections} onNative={onNative}
+        onToggle={id => void settings.setLibraryStats(toggleLibraryStat(settings.get().libraryStats, id))}
+        onCollections={on => void settings.setLibraryCollections(on)} />;
 }
 
 // ---- The live page ---------------------------------------------------------------------------------------------------
@@ -216,6 +336,12 @@ function heroOf(appId: number): { urls: string[]; soft: boolean } {
     } catch { return { urls: [], soft: false }; }
 }
 const coverOf = (appId: number) => { try { return capsuleUrls(appId, browserStores); } catch { return []; } };
+/** The cover with its fit: a square custom cover (measured once per art version, coverLook) is never cut (libraryCover). */
+const coverArtOf = (appId: number): LibraryCoverArt => {
+    try {
+        return libraryCover({ ...capsuleParts(appId, browserStores), square: knownSquare(appId, customArtVersion(appId, browserStores)) });
+    } catch { return { urls: coverOf(appId), fit: 'crop' }; }
+};
 
 function focusKey(root: ParentNode | null | undefined, key: string): boolean {
     const el = root?.querySelector<HTMLElement>(`[data-gg-focus="${key}"]`);
@@ -285,15 +411,15 @@ export function LibraryPage({ bindings, routeTab }: { bindings: LibraryBindings;
     const settledIndex = useSettled(focusIndex, 150);
     const settled = tab === 'collections' ? null : games[settledIndex] ?? games[0] ?? null;
     const settingsNow = useSettings();
-    const proton = useProton(settled ? { appId: settled.appId, name: settled.name, isShortcut: settled.shortcut } : null, libraryProtonWanted(settingsNow.infoSlots), true);
-    const facts = settled ? glance(settled, knownStats(settled, proton), collectionsOf(snapshot, settled.appId), new Date()) : null;
+    const proton = useProton(settled ? { appId: settled.appId, name: settled.name, isShortcut: settled.shortcut } : null, libraryProtonWanted(settingsNow.libraryStats), true);
+    const facts = settled ? glance(settled, knownStats(settled, proton), collectionsOf(snapshot, settled.appId), new Date(), settingsNow.libraryStats, settingsNow.libraryCollections) : null;
 
     // All games warmed in warmPriority's order (centre 0: the list is already in order); nothing waits for the highlight.
     useWarmup(priority, 0, true, id => ({ isShortcut: snapshot.games.find(g => g.appId === id)?.shortcut ?? false, heroic: null }), () => bump(n => n + 1), LIBRARY_WARM);
 
     // ProtonDB ahead, for the whole tab from the highlight outward (Michael, PS5 check 2026-11-19), at once: the disk cache
     // first, then online one at a time as Home does. Only while ProtonDB is in a Game info slot (it sends the app id out).
-    const protonWanted = libraryProtonWanted(settingsNow.infoSlots);
+    const protonWanted = libraryProtonWanted(settingsNow.libraryStats);
     useEffect(() => {
         if (!protonWanted || priority.length === 0) return undefined;
         let cancelled = false;
@@ -369,14 +495,33 @@ export function LibraryPage({ bindings, routeTab }: { bindings: LibraryBindings;
             if (g) focusKey(host.current, `library:${g.appId}`);
         });
     };
-    const onOptions = () => showContextMenu(<Menu label="Library" cancelText="Cancel">
-        <MenuItem onSelected={() => { remember(); libraryMemory.set({ native: true }); }}>Steam's library</MenuItem>
-    </Menu>, host.current ?? undefined);
+    const onOptions = () => showContextMenu(<LiveLibraryOptions onNative={() => { remember(); libraryMemory.set({ native: true }); }} />, host.current ?? undefined);
 
     const collectionTiles = tabs.filter(t => t.key.startsWith('col:')).map(t => ({ key: t.key, name: t.label, count: t.count ?? 0 }));
+    // Two full rows, sized from the window (libraryGrid); again when the window changes size (docking, resolution).
+    const [coverGrid, setCoverGrid] = useState(() => DEFAULT_GRID);
+    const [windowSize, setWindowSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+    const logoScale = libraryLogoScale(windowSize.w, windowSize.h, titleScale(settingsNow.titleSize));
+    useLayoutEffect(() => {
+        const view = host.current?.ownerDocument?.defaultView;
+        if (!view) return undefined;
+        const measure = () => {
+            try {
+                const next = libraryGrid(view.innerWidth, view.innerHeight); setCoverGrid(g => (g.cols === next.cols && g.coverH === next.coverH ? g : next));
+                setWindowSize(s => (s.w === view.innerWidth && s.h === view.innerHeight ? s : { w: view.innerWidth, h: view.innerHeight }));
+            } catch { /* keep the last grid */ }
+        };
+        measure();
+        view.addEventListener('resize', measure);
+        return () => view.removeEventListener('resize', measure);
+    }, []);
     return <div ref={host} style={{ height: '100%' }}>
-        <LibraryPageView tabs={tabs} tab={tab} games={games} focusIndex={focusIndex} settled={settled} glance={facts} collectionTiles={collectionTiles}
-            hero={heroOf} cover={coverOf} onTab={onTab} onFocus={setFocusIndex}
+        <LibraryPageView grid={coverGrid} logoScale={logoScale} collectionsRow={settingsNow.libraryCollections} tabs={tabs} tab={tab} games={games} focusIndex={focusIndex} settled={settled} glance={facts} collectionTiles={collectionTiles}
+            hero={heroOf} cover={coverOf} coverArt={coverArtOf} onTab={onTab} onFocus={setFocusIndex}
+            onMeasured={(appId, url, natural) => {
+                try { rememberSquare(appId, customArtVersion(appId, browserStores), isSquareArt(natural) ? url : null); } catch { return; }
+                if (isSquareArt(natural)) bump(n => n + 1); // a square one switches to Steam's tall cover (or whole) now
+            }}
             onOpen={game => { remember(); Navigation.Navigate(`/library/app/${game.appId}`); }}
             sortLabel={SORT_LABELS[sort]} onSort={() => applySort(nextSort(sort))} onOptions={onOptions} onBack={() => { remember(); Navigation.NavigateBack(); }}
             onGameMenu={game => openGameMenu(game.appId, host.current?.querySelector<HTMLElement>(`[data-gg-focus="library:${game.appId}"]`))} />

@@ -1,4 +1,6 @@
+import { markColourRules, METACRITIC_COLOURS } from '../logic/metacritic';
 import { CONTROL_EDGE } from './tokens';
+import { logoShadow } from './logoShadow';
 import { PROTON_COLOURS, PROTON_TIERS } from '../logic/protonTier';
 import { DOWNLOAD_FILL_COLOR, DOWNLOAD_FILL_MS } from './downloadFill';
 import { hoverRing, MOUSE_ATTR, NOT_MOUSE } from '../home/mouseMode';
@@ -168,7 +170,7 @@ export const PAGE_LAYOUT = {
     /** The Clean look: the row ends max(bottom, minBelowRow px - (rowH - icon)) above the bottom; title and store pill gaps above the row. */
     clean: { bottom: 36, minBelowRow: 61, gap: 28, storeGap: 20 },
     /** The title block's bottom above the Play row (Spotlight look). */
-    titleGap: 36,
+    titleGap: 61,
     /**
      * infoW / hltbW: the cards' widest outer widths, sized to their content rather than the row (issue #53): HowLongToBeat fits
      * three 3-digit times (406 of its 420 content), the info card a little wider. Where the row has room to spare the art
@@ -567,6 +569,9 @@ function protonMarkCss(prefix: string): string {
     return [
         `.${prefix}-mark { display: inline-flex; vertical-align: -0.1em; margin-right: 0.35em; line-height: 1; }`,
         ...PROTON_TIERS.map((tier) => `.${prefix}-mark[data-tone="${tier}"] { color: ${PROTON_COLOURS[tier]}; }`),
+        // Metacritic (mock-up C): its square in the band's colour, and a quiet "/100" after the score.
+        ...markColourRules((tone) => `.${prefix}-mark[data-tone="${tone}"]`),
+        `.${prefix}-of { margin-left: 0.1em; font-size: 0.7em; font-weight: 600; opacity: .55; }`,
     ].join('\n');
 }
 
@@ -604,6 +609,14 @@ export function cardBaseCss(prefix: string, unit: (n: number) => string): string
         ...PROTON_TIERS.map((tier) => `.gg-featured-text > .gg-value[data-tone="${tier}"] { color: ${PROTON_COLOURS[tier]}; }`),
         // A headline in the accent (Play time's hours), as HowLongToBeat's Main.
         `.gg-featured-accent { color: var(--gg-accent); }`,
+        // Metacritic's card (F3): the score in a tile filled with its band's colour, dark text on green and yellow.
+        `.gg-featured-score { display: flex; align-items: center; justify-content: center; font-size: 1.15em; font-weight: 800; color: #111; font-variant-numeric: tabular-nums; }`,
+        ...(Object.keys(METACRITIC_COLOURS) as (keyof typeof METACRITIC_COLOURS)[]).map((tone) => `.gg-featured-score[data-tone="${tone}"] { background: ${METACRITIC_COLOURS[tone]};${tone === 'mc-bad' ? ' color: #fff;' : ''} }`),
+        // Its library row: one dot per scored game, lowest first, in its band; the game's own bigger, ringed, fully lit.
+        `.gg-dots { position: relative; height: ${unit(9)}; margin: ${unit(8)} ${unit(4)} 0; }`,
+        `.gg-dots > span { position: absolute; top: 50%; width: ${unit(5)}; height: ${unit(5)}; border-radius: 50%; transform: translate(-50%, -50%); opacity: 0.45; }`,
+        ...(Object.keys(METACRITIC_COLOURS) as (keyof typeof METACRITIC_COLOURS)[]).map((tone) => `.gg-dots > span[data-tone="${tone}"] { background: ${METACRITIC_COLOURS[tone]}; }`),
+        `.gg-dots > span[data-me] { width: ${unit(9)}; height: ${unit(9)}; opacity: 1; z-index: 1; box-shadow: 0 0 0 ${unit(1.5)} #fff; }`,
         // ProtonDB's ladder: one step per rating, worst first, only the rating's lit.
         `.gg-ladder { display: flex; gap: ${unit(3)}; height: ${unit(4)}; margin-top: ${unit(8)}; }`,
         `.gg-ladder > span { flex: 1 1 0; border-radius: ${unit(3)}; opacity: 0.22; }`,
@@ -728,7 +741,7 @@ export function twinTargets({ root }: ThemeClasses, look: 'spotlight' | 'clean' 
     const playButton = cls(root, 'ActionButtonAndStatusPanel');
     if (playButton) out.play = `${playButton} [role="button"] > div`;
     const scope = look === 'clean' ? '.gg-clean-info' : '.gg-hero';
-    for (const k of ['size', 'played', 'achievements', 'protondb', 'hltb']) {
+    for (const k of ['size', 'played', 'achievements', 'protondb', 'hltb', 'metacritic']) {
         out[`label-${k}`] = `${scope} [data-stat="${k}"] .gg-label`;
         out[`value-${k}`] = `${scope} [data-stat="${k}"] .gg-value`;
         out[SETTLE.statLabel(k)] = `${scope} [data-stat="${k}"] .gg-label`;
@@ -983,7 +996,7 @@ function restyleRules({ header, details, root, play, shared }: ThemeClasses, lay
 
         // The logo option (components/GameTitle): the game's logo in the title's place, the same box as on Home (homeCss.LOGO_BOX).
         `.gg-logo { display: block; width: auto; height: auto; max-width: ${d(LOGO_BOX.width)}; max-height: ${d(LOGO_BOX.height)}; object-fit: contain; object-position: left bottom;
-            filter: drop-shadow(0 ${d(4)} ${d(24)} rgba(0, 0, 0, 0.45)); }`,
+            filter: ${logoShadow(d)}; }`,
 
         // Cards: grid 1.1fr / 1fr, gap 18; padding 20x24, radius 16, the handoff's glass (its ring 1 d unit, as Home's: see the
         // menu circles); its type sizes. Each card at most

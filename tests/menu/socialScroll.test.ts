@@ -145,3 +145,15 @@ describe('Quick settings scrolling (Steam Focusables, not buttons)', () => {
         stop();
     });
 });
+
+describe('a focused Steam group that holds the first row (Display: the refresh-rate slider, Ally 2026-11-29)', () => {
+    const page = () => panelOf(`<div class="gg-menu-panel"><h2>Display</h2>
+        <div class="SliderControlPanelGroup Focusable" id="slider"><div class="Focusable" id="knob"></div></div>
+        <div class="Focusable" id="tearing"></div><button id="more"></button></div>`);
+    it('counts as the first row: the panel goes to the very top', async () => {
+        const { installPageScroll, QUICK_FOCUSABLES } = await import('../../src/menu/socialScroll');
+        const p = page(), stop = installPageScroll(p.panel, QUICK_FOCUSABLES);
+        p.panel.scrollTop = 93; p.focus('slider'); p.settle(); expect(p.panel.scrollTop).toBe(0);
+        stop();
+    });
+});

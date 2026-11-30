@@ -1,3 +1,4 @@
+import { libraryMetacriticScores } from '../logic/metacritic';
 import { fetchNoCors } from '@decky/api';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LOG_PREFIX } from '../constants';
@@ -65,6 +66,8 @@ export interface FeaturedFacts {
     achievements: AchievementFacts | undefined;
     playTime: PlayFacts;
     compat: SteamCompat;
+    /** Metacritic's card (F3), only while it is featured: the game's Steam score and every scored library game's. */
+    metacritic?: { score: number | null; library: number[] };
 }
 
 export interface HomeData {
@@ -688,7 +691,7 @@ function useFriendLastGames(raw: RawFriend[], enabled: boolean): LastGames {
  * `focusIndex` is the selected recents item (L1/R1, bumper navigation); an index past the end keeps the last game (the Library card).
  */
 export function useHomeData(focusIndex = 0): HomeData {
-    const { wishlistDeals, homeRow, homeRowSort, cleanPage, feedTabs, infoSlots, recommendedRow } = useSettings();
+    const { wishlistDeals, homeRow, homeRowSort, cleanPage, feedTabs, infoSlots, recommendedRow, hltbTier } = useSettings();
     const { games, collection: rowCollection, settled: recentsSettled } = useRowGames(homeRow, homeRowSort);
     const focused = games.length > 0 ? games[Math.min(Math.max(0, focusIndex), games.length - 1)] : null;
     const appId = focused?.appId ?? null;
@@ -794,12 +797,15 @@ export function useHomeData(focusIndex = 0): HomeData {
             achievements: info?.achievements ?? null,
             lastPlayed: merged.lastPlayed,
             hltbMainHours: hltb?.status === 'found' ? hltb.times.main : null,
+            hltbTimes: hltb?.status === 'found' ? hltb.times : null,
+            hltbTier,
             addedAt: isNew ? focused.addedAt : undefined,
             protonTier: proton?.status === 'found' ? proton.tier : null,
+            metacritic: info?.metacritic ?? null,
             slots: infoSlots,
         }, nowSeconds, locale), []);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [focused, info, hltb, proton, locale, launcher, detailsVersion, infoSlots]);
+    }, [focused, info, hltb, proton, locale, launcher, detailsVersion, infoSlots, hltbTier]);
     const featuredFacts = useMemo((): FeaturedFacts | null => {
         if (!focused || !info) return null;
         return guarded('featured facts', () => ({
@@ -808,6 +814,7 @@ export function useHomeData(focusIndex = 0): HomeData {
             playTime: playFactsOf(focused.appId, overview(focused.appId), { minutes: playedMinutes, lastPlayed: mergePlaytime({ minutes: 0, lastPlayed: focused.lastPlayed }, launcher).lastPlayed }, info.isShortcut),
             // The app details only when ProtonDB is featured (its caption names Steam's compatibility tool).
             compat: steamCompatOf(overview(focused.appId), infoSlots.featured === 'protondb' ? steam.appDetailsStore?.GetAppDetails?.(focused.appId) : undefined, info.isShortcut),
+            ...(infoSlots.featured === 'metacritic' ? { metacritic: { score: info.metacritic ?? null, library: libraryMetacriticScores((globalThis as { collectionStore?: unknown }).collectionStore) } } : {}),
         }), null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [focused, info, proton, playedMinutes, launcher, detailsVersion, infoSlots]);

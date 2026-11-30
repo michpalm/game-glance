@@ -1,4 +1,5 @@
 import { TITLE_SCALE_VAR, titleScale } from './titleSize';
+import { COVER_ROUND_VAR, coverRound } from './coverLook';
 import { InfoCardPanel } from '../components/InfoCard';
 import { FeaturedCard } from '../components/FeaturedCard';
 import { openPlayedMissing } from './openHome';
@@ -28,7 +29,7 @@ import { installCalmFilter } from '../styles/tokens';
 import { HeroBackground } from './HeroBackground';
 import { neighbourIds } from './heroLayers';
 import { HERO_PRELOAD_DELAY_MS, HERO_PRELOAD_RADIUS, RETURN_TIMINGS } from './motion';
-import { playRow, steamEnterOffCss } from '../styles/theme';
+import { fillMissingTransition, playRow, steamEnterOffCss } from '../styles/theme';
 import { takeReturn } from './returnNote';
 import { endReturnGlide, startReturnGlide } from './returnGlide';
 import { applyClosing, CLOSING_ATTR } from './closeMotion';
@@ -163,7 +164,7 @@ export function SpotlightHome() {
     const [restore] = useState(takeRestore);
     // Home is clean: the feed's tabs that are on (What's new, Friends, Recommended; settings feedTabs) are there (Down
     // reaches them) but stay out of sight until focus is in them. With none on Home has no feed.
-    const { homeStatusBar, gameLogo, titleSize, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, infoSlots: slots, storePill, familyPill, playerCountPill, accentMode, accentColor } = useSettings();
+    const { homeStatusBar, gameLogo, titleSize, homeRowStyle, homeGrayUninstalled, heroFit, pageShading, feedTabs, infoSlots: slots, storePill, familyPill, playerCountPill, accentMode, accentColor, coverCorners, coverShape, hltbTier, homeBack } = useSettings();
     const titleK = titleScale(titleSize);
     const feedShown = useMemo(() => shownTabs(feedTabs), [feedTabs]);
     const hasFeed = feedShown.length > 0;
@@ -177,7 +178,9 @@ export function SpotlightHome() {
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-    const enterOff = useMemo(() => (back ? steamEnterOffCss() : ''), [back]);
+    // Steam beta: its page fade is named from Home's own place in the page once (styles/theme fillMissingTransition).
+    const [fadeNamed, setFadeNamed] = useState(0);
+    const enterOff = useMemo(() => (back ? steamEnterOffCss() : ''), [back, fadeNamed]);
     const data = useHomeData(recentIndex);
     const focusIndex = clampFocus(data.games.length, recentIndex);
     const onLibrary = isLibraryFocus(data.games.length, focusIndex);
@@ -227,6 +230,7 @@ export function SpotlightHome() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [resolved, gameIds, data.recentsSettled]);
     const rootRef = useRef<HTMLDivElement>(null);
+    useEffect(() => { if (fillMissingTransition(rootRef.current)) setFadeNamed((n) => n + 1); }, []);
     // Hover looks follow a mouse (mouseMode), on Steam's document, which the game page shares.
     useEffect(() => {
         const doc = rootRef.current?.ownerDocument;
@@ -516,7 +520,7 @@ export function SpotlightHome() {
     const give = stack.give;
     // How much further the raised view rises so its top margin equals its bottom margin (raised.solveRaiseDelta).
     const raiseDelta = solveRaiseDelta(logicalHeight, legend, scale);
-    const geometry = useMemo(() => recentsGeometry(scale), [scale]);
+    const geometry = useMemo(() => recentsGeometry(scale, coverShape), [scale, coverShape]);
     // Steam's row style centres the selection on the screen: the row starts at the row inset, so its visible width with
     // the same inset on the right puts the middle at the screen's.
     const rowViewport = canvas.logicalWidth - 2 * rowInset(side, tv);
@@ -614,7 +618,7 @@ export function SpotlightHome() {
     }, [back]);
 
     return (
-        <div ref={rootRef} className={`gh-root${back ? ' gh-back' : ''}${overFill(heroFit) ? ' gh-fit' : ''}${heroFit === 'expanded' ? ' gh-expanded' : ''}${pageShading === 'none' ? ' gh-shade-none' : ''}`} onPointerDown={onRootPointerDown} onPointerUp={onRootPointerUp} onPointerCancel={onRootPointerCancel} onWheel={onRootWheel} style={{ [TITLE_SCALE_VAR]: titleK, '--glance-accent': accent, '--glance-accent-text': legibleAccent(accent), '--gh-dim': sheetUp ? FEED_DIM.sheet : FEED_DIM.rest, '--gh-frost': sheetUp ? 1 : 0, '--gh-side': `${side}px`, '--gh-row': `${rowInset(side, tv)}px`, '--gh-pill': `${pillInset(tv)}px`, '--gh-bottom': `${legend}px`, '--gh-shift': `${stack.shift}px`, '--gh-raise': `${FEED_SHEET.raise + raiseDelta}px`, ...giveWayVars(give) } as CSSProperties}>
+        <div ref={rootRef} className={`gh-root${back ? ' gh-back' : ''}${overFill(heroFit) ? ' gh-fit' : ''}${heroFit === 'expanded' ? ' gh-expanded' : ''}${pageShading === 'none' ? ' gh-shade-none' : ''}${coverShape === 'square' ? ' gh-square' : ''}`} onPointerDown={onRootPointerDown} onPointerUp={onRootPointerUp} onPointerCancel={onRootPointerCancel} onWheel={onRootWheel} style={{ [TITLE_SCALE_VAR]: titleK, [COVER_ROUND_VAR]: coverRound(coverCorners), '--glance-accent': accent, '--glance-accent-text': legibleAccent(accent), '--gh-dim': sheetUp ? FEED_DIM.sheet : FEED_DIM.rest, '--gh-frost': sheetUp ? 1 : 0, '--gh-side': `${side}px`, '--gh-row': `${rowInset(side, tv)}px`, '--gh-pill': `${pillInset(tv)}px`, '--gh-bottom': `${legend}px`, '--gh-shift': `${stack.shift}px`, '--gh-raise': `${FEED_SHEET.raise + raiseDelta}px`, ...giveWayVars(give) } as CSSProperties}>
             <style>{css}</style>
             {enterOff && <style>{enterOff}</style>}
             {/* No game until the restore is applied (Home back on B): the first game's art would flash before the selected one's. */}
@@ -680,7 +684,7 @@ export function SpotlightHome() {
                                 {!onLibrary && pillSource && (
                                     <HomePills appId={game.appId} source={pillSource} family={family} count={copies.count} versions={versions} onFocus={onActionsFocus} onBack={focusGames} buttons={actionRowButtons} bare={!storePill} players={players} locale={data.locale} playersLimit={playersLimit} />
                                 )}
-                                <RecentsRow games={data.games} selected={focusIndex} geometry={geometry} nav={recentsNav} rowStyle={homeRowStyle} grayUninstalled={homeGrayUninstalled} viewport={rowViewport} expand={!cycle.narrow} snap={cycle.holding} />
+                                <RecentsRow games={data.games} selected={focusIndex} geometry={geometry} nav={recentsNav} rowStyle={homeRowStyle} grayUninstalled={homeGrayUninstalled} square={coverShape === 'square'} homeBack={homeBack} viewport={rowViewport} expand={!cycle.narrow} snap={cycle.holding} />
                                 {hasFeed && <FeedSheet
                                         data={data}
                                         tabs={feedShown}
@@ -706,7 +710,7 @@ export function SpotlightHome() {
             </div>
             {/* The page's cards as the page draws them (its featured card too, from what Home knows; nothing featured: the info card alone, at its own width). */}
             {game && !cycle.holding && <div className="gh-normal-cards">
-                <InfoCardPanel prefix="gh-normal" stats={pageInfoStats(homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn, slots), slots)} description={data.description} />
+                <InfoCardPanel prefix="gh-normal" stats={pageInfoStats(homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn, slots, hltbTier), slots)} description={data.description} />
                 <FeaturedCard
                     prefix="gh-normal"
                     featured={slots.featured}
@@ -718,10 +722,11 @@ export function SpotlightHome() {
                     achievements={data.featuredFacts?.achievements}
                     playTime={data.featuredFacts?.playTime ?? { minutes: data.playedMinutes, twoWeeks: 0, lastPlayed: 0, icon: null, purchased: 0, reviews: null }}
                     compat={data.featuredFacts?.compat}
+                    metacritic={data.featuredFacts?.metacritic}
                     now={Math.floor(Date.now() / 1000)}
                 />
             </div>}
-            {game && !cycle.holding && <CleanInfoPanel className="gh-clean-info" prefix="gh-clean" stats={homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn, slots)} />}
+            {game && !cycle.holding && <CleanInfoPanel className="gh-clean-info" prefix="gh-clean" stats={homeCleanStats(data.chips, data.playedMinutes, data.hltb, data.locale, sizeColumn, slots, hltbTier)} />}
             {/* Open transition: the page cards' crisp ring, outside the scaled canvas so it is drawn as the page draws it (homeCss .gh-open-ring). */}
             <div className="gh-open-ring" data-i="0" />
             <div className="gh-open-ring" data-i="1" />

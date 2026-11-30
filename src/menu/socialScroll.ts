@@ -107,8 +107,10 @@ export function installPageScroll(panel:HTMLElement,focusables='button',{now=()=
         // The first and last rows of the targets themselves: a grid's own Focusable holds others and is not one.
         const rows=[...panel.querySelectorAll(focusables)].filter(el=>!el.querySelector(focusables)).map(rowOf);
         const row=rowOf(focused);
-        if(rows.length&&row===rows[0])return 0;
-        if(rows.length&&row===rows[rows.length-1])return panel.scrollHeight-panel.clientHeight;
+        // Steam can focus a group that holds the row (a SliderField's PanelGroup around its knob): the same row.
+        const same=(r:Element|undefined)=>!!r&&(r===row||row.contains(r)||r.contains(row));
+        if(rows.length&&same(rows[0]))return 0;
+        if(rows.length&&same(rows[rows.length-1]))return panel.scrollHeight-panel.clientHeight;
         return revealTarget(panel,focused,NOTIFICATION_FOCUS_INSET);
     };
     // One smooth glide, after Steam's own focus scroll has gone still: correcting during it fought it frame by frame

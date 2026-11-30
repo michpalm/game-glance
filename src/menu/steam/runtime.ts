@@ -6,7 +6,7 @@ import { ownMethod } from './patchOwnership';
 import { dismissScreensaver, screensaverWakeInProgress } from '../../screensaver/steamScreensaver';
 
 export type QamTab = 'notifications' | 'friends' | 'quick-settings' | 'performance' | 'help' | 'soundtrack' | 'decky';
-export type NavigateDestination = 'home' | 'library' | 'soundtracks' | 'store' | 'media' | 'downloads' | 'settings' | 'settings-internet' | 'profile' | 'power' | 'storage';
+export type NavigateDestination = 'home' | 'library' | 'soundtracks' | 'store' | 'media' | 'downloads' | 'settings' | 'settings-internet' | 'settings-storage' | 'profile' | 'power' | 'storage';
 export type NativeRequest =
     | { kind: 'main-menu' }
     | { kind: 'qam'; tab: QamTab }

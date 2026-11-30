@@ -1,5 +1,6 @@
 import { ConfirmModal, DialogButton, Focusable, Menu, MenuItem, Navigation, showContextMenu, showModal } from '@decky/ui';
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { useSettings } from '../data/settings';
 import { LOG_PREFIX } from '../constants';
 import { browserStores, landscapeUrls } from '../home/artwork';
 import { NAV_MAINTAIN_X } from '../home/focusZones';
@@ -439,7 +440,7 @@ export function MediaGate({ native, bindings = sharedMediaBindings(), route = me
     const memory = useSyncExternalStore(mediaMemory.subscribe, mediaMemory.get);
     const path = useSyncExternalStore(route.subscribe, route.get);
     const last = useRef<'ours' | 'native' | undefined>(undefined);
-    const choice = mediaGateChoice({ enabled: true, available: bindings.available(), path, native: memory.native }, last.current);
+    const choice = mediaGateChoice({ enabled: useSettings().mediaPage, available: bindings.available(), path, native: memory.native }, last.current);
     last.current = choice;
     // While Steam leaves Media the path names the next page: keep the shot asked for, so the page doesn't remount on the way out.
     const asked = useRef<string | null>(null);

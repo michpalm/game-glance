@@ -21,6 +21,11 @@ export const TIER_LABELS: Record<Tier, string> = {
 
 const ORDER: Tier[] = ['main', 'mainExtras', 'completionist'];
 
+/** A stored tier (settings hltbTier); anything else is main. */
+export function tierOf(value: unknown): Tier {
+    return value === 'mainExtras' || value === 'completionist' ? value : 'main';
+}
+
 export function computeProgress(playedHours: number, times: HltbTimes): Progress {
     const available = ORDER.filter((tier) => {
         const value = times[tier];

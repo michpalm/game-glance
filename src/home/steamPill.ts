@@ -1,4 +1,5 @@
-import { findModule } from '@decky/ui';
+import { findSteamExport, findSteamModuleExportsOnly as findModule, lookupPath } from '../steam/lookup';
+import { betaActionFns } from '../steam/betaLookups';
 import type { ReactNode } from 'react';
 import { LOG_PREFIX } from '../constants';
 import { memoLookup } from './moduleLookup';
@@ -62,7 +63,9 @@ export function buildSteamPill(fns: ActionFns | null, instance: unknown, overvie
 const actionFns = memoLookup<ActionFns>("app actions", () => {
     const actions = findModule((m: any) => m && typeof m.AH === 'function' && typeof m.jy === 'function' && typeof m.WB === 'function');
     const words = findModule((m: any) => m && typeof m.Np === 'function' && typeof m.Bb === 'function');
-    return actions && words ? { AH: actions.AH, jy: actions.jy, WB: actions.WB, Np: words.Np } : null;
+    if (actions && words) return { AH: actions.AH, jy: actions.jy, WB: actions.WB, Np: words.Np };
+    // Steam's beta: the same functions, recognised by their code (spec 2026-11-24-steam-beta-compat).
+    return lookupPath() === 'scopes' ? betaActionFns(findSteamExport) : null;
 });
 
 type Globals = {

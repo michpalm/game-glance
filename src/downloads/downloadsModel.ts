@@ -10,13 +10,21 @@ export interface RawUpdateType { has_update?: unknown; completed?: unknown; prog
 export interface RawItem {
     appid?: unknown; active?: unknown; paused?: unknown; completed?: unknown; queue_index?: unknown; completed_time?: unknown;
     overall_percent_complete?: unknown; update_type_info?: unknown;
+    /** Unix seconds Steam will run a scheduled update at; 0 or missing when not scheduled. */
+    deferred_time?: unknown;
+    /** Steam's EResult of the last attempt; anything but 0 or 1 is an error. */
+    update_result?: unknown;
 }
 export interface RawOverview {
     update_appid?: unknown; update_state?: unknown; paused?: unknown; overall_percent_complete?: unknown; overall_estimated_time_remaining_sec?: unknown;
     update_network_bytes_per_second?: unknown; update_peak_network_bytes_per_second?: unknown; update_disc_bytes_per_second?: unknown; progress?: unknown;
 }
 export interface RawSample { appid?: unknown; rt_sample_time?: unknown; network_bytes_per_second?: unknown; disc_bytes_per_second?: unknown; is_upload?: unknown }
-export interface DownloadsInput { overview: RawOverview | null; queued: RawItem[]; completed: RawItem[]; history: RawSample[] }
+export interface DownloadsInput {
+    overview: RawOverview | null; queued: RawItem[]; completed: RawItem[]; history: RawSample[];
+    /** Steam's ScheduledTransfers and UnqueuedTransfers (read on the Ally 2026-11-25); missing on a Steam without them. */
+    scheduled?: RawItem[]; unscheduled?: RawItem[];
+}
 
 export interface CurrentCard {
     mode: 'active' | 'paused' | 'idle'; appId: number | null; name: string; percent: number; line: string;
@@ -31,7 +39,9 @@ export interface NetworkCard {
 }
 export interface QueueRow { appId: number; name: string; line: string; percent: number; ratio: number; tag: 'NEXT' | 'PAUSED' | null; queueIndex: number; canMoveUp: boolean }
 export interface CompletedRow { appId: number; name: string; line: string }
-export interface DownloadsView { current: CurrentCard; network: NetworkCard; queue: QueueRow[]; completed: CompletedRow[] }
+/** An update waiting: scheduled by Steam (`at`, Unix seconds) or not scheduled at all. `canRemove`: Steam offers Remove on scheduled ones only. */
+export interface WaitingRow { appId: number; name: string; line: string; at: number | null; error: boolean; canRemove: boolean }
+export interface DownloadsView { current: CurrentCard; network: NetworkCard; queue: QueueRow[]; scheduled: WaitingRow[]; unscheduled: WaitingRow[]; completed: CompletedRow[] }
 
 /** Steam's k_EAppUpdateProgress: the Download and Staging (written to disk) stages. */
 const DOWNLOAD = 2, STAGING = 3;
@@ -130,7 +140,26 @@ export function downloadsView(input: DownloadsInput, nameOf: (appId: number) => 
     const network: NetworkCard = { mbps: mbps(num(o?.update_network_bytes_per_second)), peak: `Peak ${mbps(peakBytes)}`,
         disk: `Disk ${mbps(num(o?.update_disc_bytes_per_second))}`, samples: history.map(s => num(s.network_bytes_per_second)),
         diskSamples: history.map(s => num(s.disc_bytes_per_second)), peakBytes };
-    return { current, network, queue, completed };
+    const waiting = (items: RawItem[] | undefined, scheduled: boolean) => list<RawItem | null>(items)
+        .filter((i): i is RawItem => !!i && appIdOf(i.appid) > 0 && i.completed !== true && !(typeof i.queue_index === 'number' && i.queue_index >= 0))
+        .map((i): WaitingRow => {
+            const appId = appIdOf(i.appid), [, t] = itemBytes(i), result = num(i.update_result);
+            return { appId, name: nameOf(appId), line: t > 0 ? sizeText(t) : '', at: scheduled && num(i.deferred_time) > 0 ? num(i.deferred_time) : null,
+                error: result > 1, canRemove: scheduled };
+        });
+    return { current, network, queue, scheduled: waiting(input.scheduled, true), unscheduled: waiting(input.unscheduled, false), completed };
+}
+
+/** When a scheduled update runs, as Steam's page writes it after "Scheduled for": the date, then the time (24-hour when the user's clock is). */
+export function scheduledWhen(atSeconds: number, locale: string, h24: boolean, timeZone?: string): string {
+    const at = new Date(atSeconds * 1000);
+    try {
+        const date = at.toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone });
+        const time = at.toLocaleTimeString(locale, { hour: h24 ? '2-digit' : 'numeric', minute: '2-digit', hour12: !h24, timeZone });
+        return `${date} ${time}`;
+    } catch {
+        return at.toISOString().slice(0, 16).replace('T', ' ');
+    }
 }
 
 /** The graph's top: the highest of network, disk and Steam's peak, with room so a line at the top is not clipped. */

@@ -1,4 +1,4 @@
-import { findModule } from '@decky/ui';
+import { findSteamModule as findModule } from '../../steam/lookup';
 import type { SetSchema, SetUser } from '../achievementSets';
 import type { PageRates } from '../achievementsPage';
 

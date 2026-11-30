@@ -1,7 +1,7 @@
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { reshapeGameMenu } from '../../src/contextMenus/reshape';
-import { collectionsEnd, pageGroupFocus, rootChildren, rowClassName, viewRows } from '../../src/contextMenus/viewRows';
+import { collectionsEnd, menuHead, pageGroupFocus, rootChildren, rowClassName, viewRows } from '../../src/contextMenus/viewRows';
 import { isValidElement, Fragment } from 'react';
 import { Dev, Family, kt, steamTree } from './steamTree';
 
@@ -106,5 +106,27 @@ describe('the panel inside Steam\'s menu root', () => {
     it('marks Properties so the plugin row before it can be told apart', () => {
         expect(rowClassName({ key: 'properties', kind: 'steam' })).toBe('gg-gm-row gg-gm-properties');
         expect(rowClassName({ key: 'manage', kind: 'page' })).toBe('gg-gm-row');
+    });
+});
+
+// SteamGridDB 1.8.1 (contextMenuPatch.tsx) keeps the game of the first menu it saw and corrects it from each menu's own
+// items: an item owned by Steam's menu class (absent in our panel, which our function component draws), else the first
+// `app.appid` in the items. Decky's findInTree as it calls it; PS5 2026-11-27: Change Artwork opened the wrong game.
+const findInTree = (parent: any, filter: (x: any) => boolean, opts: { walkable: string[] }): any => {
+    if (!parent || typeof parent !== 'object') return null;
+    if (filter(parent)) return parent;
+    if (Array.isArray(parent)) return parent.map((x) => findInTree(x, filter, opts)).find((x) => x);
+    return opts.walkable.map((x) => findInTree(parent[x], filter, opts)).find((x) => x);
+};
+describe('menuHead', () => {
+    it('lets SteamGridDB find the menu\'s game in the main list', () => {
+        const items = rootChildren('main', menuHead(1466060, createElement('div', { className: 'gg-gm gg-gm-hero' })), [createElement('span', { key: 'a' })]) as unknown[];
+        expect(findInTree(items, (x) => x?.app?.appid, { walkable: ['props', 'children'] })?.app.appid).toBe(1466060);
+    });
+    it('renders just the header it carries, and nothing for a game it does not know', () => {
+        const head = menuHead(42, 'hero') as ReactElement<{ app?: { appid: number }; children?: unknown }>;
+        expect([head.key, head.props.children]).toEqual(['head', 'hero']);
+        expect((head.type as (p: { children: unknown }) => unknown)({ children: 'hero' })).toBe('hero');
+        expect((menuHead(0, 'hero') as ReactElement<{ app?: unknown }>).props.app).toBeUndefined();
     });
 });

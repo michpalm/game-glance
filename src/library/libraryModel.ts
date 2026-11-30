@@ -11,15 +11,17 @@ export interface LibGame {
     sizeBytes: number;
     installed: boolean;
     shortcut: boolean;
+    /** Steam's Metacritic score (1..100), when the game has one. */
+    metacritic?: number;
 }
 export interface LibCollection { id: string; name: string; appIds: number[] }
 export interface LibrarySnapshot { games: LibGame[]; installedIds: number[]; collections: LibCollection[] }
 
 export type TabKey = 'recent' | 'all' | 'installed' | 'nonSteam' | 'collections' | `col:${string}`;
 export interface LibTab { key: TabKey; label: string; count: number | null }
-export type SortKey = 'lastPlayed' | 'name' | 'playtime' | 'size';
-export const SORTS: SortKey[] = ['lastPlayed', 'name', 'playtime', 'size'];
-export const SORT_LABELS: Record<SortKey, string> = { lastPlayed: 'Last played', name: 'Name', playtime: 'Playtime', size: 'Size on disk' };
+export type SortKey = 'lastPlayed' | 'name' | 'playtime' | 'size' | 'metacritic';
+export const SORTS: SortKey[] = ['lastPlayed', 'name', 'playtime', 'size', 'metacritic'];
+export const SORT_LABELS: Record<SortKey, string> = { lastPlayed: 'Last played', name: 'Name', playtime: 'Playtime', size: 'Size on disk', metacritic: 'Metacritic' };
 /** Steam's own collections that repeat another tab (Uncategorized, Locally Installed Games) or are never shown (hidden). */
 export const HIDDEN_COLLECTIONS = ['uncategorized', 'local-install', 'hidden'];
 const FAVORITES = 'favorite';
@@ -48,6 +50,8 @@ const byName = (a: LibGame, b: LibGame) => a.name.localeCompare(b.name, undefine
 const descending = (pick: (g: LibGame) => number) => (a: LibGame, b: LibGame) => pick(b) - pick(a) || byName(a, b);
 const SORTERS: Record<SortKey, (a: LibGame, b: LibGame) => number> = {
     lastPlayed: descending(g => g.lastPlayed), name: byName, playtime: descending(g => g.playedMin), size: descending(g => g.sizeBytes),
+    // Steam's Metacritic score, highest first; games without one last, by name (Michael, 2026-11-27).
+    metacritic: descending(g => g.metacritic ?? -1),
 };
 
 export function tabGames(s: LibrarySnapshot, key: TabKey, sort: SortKey): LibGame[] {
