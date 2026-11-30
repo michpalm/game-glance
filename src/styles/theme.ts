@@ -1,4 +1,7 @@
-import { appDetailsClasses, appDetailsHeaderClasses, findClassModule, playSectionClasses } from '@decky/ui';
+import * as Decky from '@decky/ui';
+import { appDetailsClasses, appDetailsHeaderClasses, playSectionClasses } from '@decky/ui';
+import { type CssRuleLike, deriveBackdropClass, deriveTransitionClasses, pageCssRules, withNamedFallbacks } from '../steam/liveClasses';
+import { findSteamClassModule as findClassModule, lookupPath } from '../steam/lookup';
 import { LOG_PREFIX } from '../constants';
 import { nativeUnavailableMessageSelectors, arrivalSelectors, buildAccentCss, steamFooterSelector, buildArrivingCss, buildSteamEnterOffCss, buildCleanCss, buildDownloadCss, buildInstallSizeCss, buildLaunchCss, launchArtHostSelector, buildRingCss, buildThemeCss, buildUnifideckCss, ClassMap, launchTargets, playRowSelector, ringBoost, ThemeClasses, ThemeOptions, twinTargets, heroImageSelector } from './themeCss';
 import { viewportSize } from '../home/openHome';
@@ -15,10 +18,19 @@ function safeFind(filter: (m: Record<string, string>) => boolean): ClassMap {
     }
 }
 
-/** Steam's class maps, looked up once by stable module keys (resolved live on 2026-10-02). */
+/** One of @decky/ui's named class lists; undefined when absent (a test's mock may leave it out). */
+function named(name: 'basicAppDetailsSectionStylerClasses' | 'footerClasses' | 'playSectionClasses'): unknown {
+    try { return (Decky as unknown as Record<string, unknown>)[name]; } catch { return undefined; }
+}
+
+/**
+ * Steam's class maps, looked up once by stable module keys (resolved live on 2026-10-02). On Steam's Vite build (Decky's
+ * scope search present) a list the predicate misses comes from Decky's named lists (spec 2026-11-24-steam-beta-compat,
+ * Appendix A); stable never reaches that.
+ */
 function themeClasses(): ThemeClasses {
     if (!classes) {
-        classes = {
+        const found: ThemeClasses = {
             header: appDetailsHeaderClasses as unknown as ClassMap,
             details: appDetailsClasses as unknown as ClassMap,
             play: playSectionClasses as unknown as ClassMap,
@@ -29,8 +41,25 @@ function themeClasses(): ThemeClasses {
             transition: safeFind((m) => Boolean(m.TopLevelTransition && m.Enter && m.EnterActive)),
             footer: safeFind((m) => Boolean(m.BasicFooter && m.FooterLegend)),
         };
+        classes = lookupPath() === 'scopes'
+            ? withNamedFallbacks(found, { basicAppDetailsSectionStylerClasses: named('basicAppDetailsSectionStylerClasses'), footerClasses: named('footerClasses'), playSectionClasses: named('playSectionClasses') }) as ThemeClasses
+            : found;
     }
     return classes;
+}
+
+/**
+ * Steam's beta names no list for its page backdrop: found on the open game page, kept in memory for this Steam session
+ * (spec Appendix A). True when it was added now (the page re-renders its theme CSS); never on stable.
+ */
+export function fillMissingThemeClasses(doc: Document): boolean {
+    const c = themeClasses();
+    if (c.overview || lookupPath() !== 'scopes') return false;
+    const root = c.root?.AppDetailsRoot;
+    const backdrop = typeof root === 'string' ? deriveBackdropClass(doc, root) : null;
+    if (!backdrop) return false;
+    classes = { ...c, overview: { Backdrop: backdrop } as unknown as ClassMap };
+    return true;
 }
 
 export function themeCss(options?: ThemeOptions): string {
@@ -86,6 +115,22 @@ export function cleanCss(): string {
 /** The page arriving after Spotlight Home's open transition (themeCss.buildArrivingCss); '' without the layout's classes. */
 export function arrivingCss(look: 'spotlight' | 'clean', mode: 'parts' | 'all', revealed = false, extra: Parameters<typeof buildArrivingCss>[4] = {}): string {
     return buildArrivingCss(themeClasses(), look, mode, revealed, extra);
+}
+
+/**
+ * Steam beta's page fade, which no list names: read from its CSS around `inside` (Home's or the page's root), kept in
+ * memory for this Steam session. Without it the fade-off CSS is empty and leaving a page fades to black over Home's
+ * glide. True when it was added now; never on stable. `rules`: for tests (the page's own sheets otherwise).
+ */
+export function fillMissingTransition(inside: Element | null, rules?: Iterable<CssRuleLike>): boolean {
+    const c = themeClasses();
+    if (!inside || lookupPath() !== 'scopes' || (c.transition && c.transition.TopLevelTransition)) return false;
+    const ancestors: string[][] = [];
+    for (let e: Element | null = inside; e; e = e.parentElement) ancestors.push((e.getAttribute('class') ?? '').trim().split(/\s+/).filter(Boolean));
+    const derived = deriveTransitionClasses(ancestors, rules ?? pageCssRules(inside.ownerDocument));
+    if (!derived) return false;
+    classes = { ...c, transition: derived as unknown as ClassMap };
+    return true;
 }
 
 /** What the page's ready check reads (themeCss.arrivalSelectors). */

@@ -9,7 +9,7 @@ import { CardShell } from './CardShell';
 import type { GameInfoSlots } from '../logic/infoSlots';
 import type { ProtonResult } from '../data/protondb';
 import { pageInfoStats } from '../logic/slotStats';
-import { ProtonMark } from '../home/ProtonMark';
+import { ValueMark, ValueSuffix } from '../home/ProtonMark';
 
 interface Props {
     game: GameInfo;
@@ -28,18 +28,18 @@ interface Props {
 
 export function InfoCard({ game, hltb, locale, description, size = null, slots, proton, tier = 'main', onPress }: Props) {
     // The same stats as the Clean look (one builder), the three stat slots only: the featured stat has its own card.
-    const stats = pageInfoStats(cleanStats(game, hltb, locale, size, slots, proton, tier), slots);
+    const stats = pageInfoStats(cleanStats(game, hltb, locale, size, slots, proton, tier, game.metacritic ?? null), slots);
     return <InfoCardPanel stats={stats} description={description} onPress={onPress} />;
 }
 
-export function InfoCardPanel({ stats, description, prefix = 'gg', onPress }: { stats: { key: string; label: string; value: string; tone?: string }[]; description: string | null | undefined; prefix?: string; onPress?(card: HTMLElement): void }) {
+export function InfoCardPanel({ stats, description, prefix = 'gg', onPress }: { stats: { key: string; label: string; value: string; tone?: string; suffix?: string }[]; description: string | null | undefined; prefix?: string; onPress?(card: HTMLElement): void }) {
     const desc = descriptionState(description);
     return (
         <CardShell className={`${prefix}-card`} onPress={onPress}>
             <div className={`${prefix}-stats`}>
                 {stats.map((s) => <div key={s.key} data-stat={s.key}>
                     <div className={`${prefix}-label`}>{s.label}</div>
-                    <div className={`${prefix}-value`}>{s.tone && <span className={`${prefix}-mark`} data-tone={s.tone} aria-hidden="true"><ProtonMark /></span>}{s.value}</div>
+                    <div className={`${prefix}-value`}>{s.tone && <span className={`${prefix}-mark`} data-tone={s.tone} aria-hidden="true"><ValueMark tone={s.tone} /></span>}{s.value}<ValueSuffix prefix={prefix} suffix={s.suffix} /></div>
                 </div>)}
             </div>
             {desc.kind === 'loading' && <p className={`${prefix}-desc`}><span className={`${prefix}-skeleton`} /></p>}

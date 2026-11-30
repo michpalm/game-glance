@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { accentHeroUrls, browserStores, capsuleUrls, customArtVersion, guessedHeroUrls, heroUrls, landscapeUrls, SteamStores } from '../../src/home/artwork';
+import { accentHeroUrls, browserStores, capsuleParts, capsuleUrls, customArtVersion, guessedHeroUrls, heroUrls, landscapeUrls, SteamStores } from '../../src/home/artwork';
 import { noteDetails, resetDetailsMemo } from '../../src/home/detailsMemo';
 
 const stores: SteamStores = {
@@ -202,3 +202,35 @@ describe('a game changed with SteamGridDB (#32)', () => {
         expect(accentHeroUrls(42, stores)).toEqual([`${base}/hero.jpg`]);
     });
 });
+
+describe("the Steam beta's hero field (strHeroURL, read on the Ally 2026-11-25)", () => {
+    const url = 'https://steamloopback.host/clientassets/libraryhero/42/ce8aed/library_hero.jpg';
+    const beta: SteamStores = {
+        details: () => ({ libraryAssets: { strHeroURL: url } as never }),
+        overview: () => ({ app_type: 1, header_filename: 'header.jpg', library_capsule_filename: 'capsule.jpg' }),
+    };
+    it("uses Steam's current hero, never the old unversioned guess", () => {
+        expect(heroUrls(42, beta)).toEqual([url, `${base}/header.jpg`, `${base}/capsule.jpg`]);
+        expect(heroUrls(42, beta)).not.toContain(guessedHeroUrls(42)[1]);
+    });
+    it('still prefers stable Steam\'s file name when both are there', async () => {
+        const both: SteamStores = { ...beta, details: () => ({ libraryAssets: { strHeroImage: 'hero.jpg', strHeroURL: url } as never }) };
+        expect(heroUrls(42, both)[0]).toBe(`${base}/hero.jpg`);
+    });
+    it('knows a game has its hero once either field is there', async () => {
+        const { hasHeroAsset } = await import('../../src/home/artwork');
+        expect(hasHeroAsset({ strHeroURL: url } as never)).toBe(true);
+        expect(hasHeroAsset({ strHeroImage: 'hero.jpg' })).toBe(true);
+        expect(hasHeroAsset({})).toBe(false);
+        expect(hasHeroAsset(undefined)).toBe(false);
+    });
+});
+
+describe('capsuleParts (the Library\'s cover choice, library/libraryCover)', () => {
+    it('splits a cover into its custom files, Steam\'s tall cover and its wide header', () => {
+        const custom: SteamStores = { ...stores, customCapsule: () => ['/customimages/42p.png?v=1'] };
+        expect(capsuleParts(42, custom)).toEqual({ custom: ['https://steamloopback.host/customimages/42p.png?v=1'], tall: [`${base}/capsule.jpg`], wide: [`${base}/header.jpg`] });
+        expect(capsuleParts(42, { details: () => undefined, overview: () => undefined })).toEqual({ custom: [], tall: [], wide: [] });
+    });
+});
+

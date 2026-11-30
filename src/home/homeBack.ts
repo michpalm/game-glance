@@ -1,6 +1,7 @@
 /**
- * What B does on Spotlight Home's games row (settings homeBack, #93): 'menu' leaves it to Steam, which opens the menu as
- * before 4.0; 'rowStart' goes back to the first game. Pure.
+ * What B does on Spotlight Home's games row (settings homeBack, #93): 'menu' opens the menu as the Menu button does
+ * (Game Glance's when it is on); 'rowStart' goes back to the first game. Steam's own B there goes back to the Library,
+ * so B is always taken here.
  */
 
 export type HomeBack = 'menu' | 'rowStart';
@@ -10,18 +11,29 @@ export function homeBackOf(value: unknown): HomeBack {
     return value === 'rowStart' ? 'rowStart' : 'menu';
 }
 
-/** What B on the games row does now: leave it to Steam, select the first game, or nothing (already there). */
-export function rowBackAction(mode: HomeBack, at: number): 'steam' | 'first' | 'none' {
-    if (mode === 'menu') return 'steam';
+/** What B on the games row does now: open the menu, select the first game, or nothing (already there). */
+export function rowBackAction(mode: HomeBack, at: number): 'menu' | 'first' | 'none' {
+    if (mode === 'menu') return 'menu';
     return at > 0 ? 'first' : 'none';
 }
 
-/** The row's onCancel: none at all for Steam (B reaches Steam, which opens its menu), else B is taken here. */
-export function rowCancelHandler(action: 'steam' | 'first' | 'none', toFirst: () => void): ((event: { preventDefault(): void; stopPropagation(): void }) => void) | undefined {
-    if (action === 'steam') return undefined;
+/** The row's onCancel: B never reaches Steam. */
+export function rowCancelHandler(action: 'menu' | 'first' | 'none', act: { toFirst(): void; openMenu(): void }): (event: { preventDefault(): void; stopPropagation(): void }) => void {
     return (event) => {
         event.preventDefault();
         event.stopPropagation();
-        if (action === 'first') toFirst();
+        if (action === 'first') act.toFirst();
+        else if (action === 'menu') act.openMenu();
     };
+}
+
+/** The Menu button's own action (Game Glance's menu hooks it when on). Guarded: no owner, nothing happens. */
+export function pressMenuButton(): void {
+    try {
+        const owner = (globalThis as { SteamUIStore?: { WindowStore?: { GamepadUIMainWindowInstance?: { OnHomeButtonPressed?(): void } } } })
+            .SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance;
+        if (typeof owner?.OnHomeButtonPressed === 'function') owner.OnHomeButtonPressed();
+    } catch (error) {
+        console.warn('[Game Glance] B could not open the menu', error);
+    }
 }

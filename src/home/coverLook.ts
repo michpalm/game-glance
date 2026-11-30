@@ -48,22 +48,23 @@ export interface SquareCoverInput {
  * A square cover's art: custom square art whole (Michael: never cut); otherwise the wide art's centre, otherwise the tall
  * cover's centre; null with no art at all.
  */
-export function squareCover(input: SquareCoverInput): { url: string; fit: 'whole' | 'crop' } | null {
-    if (input.custom && isSquareArt(input.custom.natural)) return { url: input.custom.url, fit: 'whole' };
-    const url = input.landscape[0] ?? input.portrait[0];
-    return url ? { url, fit: 'crop' } : null;
+export function squareCover(input: SquareCoverInput): { urls: string[]; fit: 'whole' | 'crop' } | null {
+    if (input.custom && isSquareArt(input.custom.natural)) return { urls: [input.custom.url], fit: 'whole' };
+    // Every listed file, wide art first: Steam lists files that may not exist, and Home stacks them so the first that loads shows.
+    const urls = [...new Set([...input.landscape, ...input.portrait])];
+    return urls.length > 0 ? { urls, fit: 'crop' } : null;
 }
 
-const squares = new Map<number, { version: number; square: boolean }>();
+const squares = new Map<number, { version: number; url: string | null }>();
 
-/** Whether a game's custom cover was measured square, for this art version (Steam's rt_custom_image_mtime); undefined: not yet. */
-export function knownSquare(appId: number, version: number): boolean | undefined {
+/** The game's custom cover file measured square for this art version (Steam's rt_custom_image_mtime); null: not square; undefined: not measured yet. */
+export function knownSquare(appId: number, version: number): string | null | undefined {
     const known = squares.get(appId);
-    return known && known.version === version ? known.square : undefined;
+    return known && known.version === version ? known.url : undefined;
 }
 
-export function rememberSquare(appId: number, version: number, square: boolean): void {
-    squares.set(appId, { version, square });
+export function rememberSquare(appId: number, version: number, url: string | null): void {
+    squares.set(appId, { version, url });
 }
 
 /** The first of `urls` that loads, with its size; null when none does. */

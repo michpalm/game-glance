@@ -97,3 +97,19 @@ describe('the HowLongToBeat chip follows the chosen time (#97)', () => {
         expect(chip('mainExtras', null)).toEqual({ key: 'hltb', label: 'HLTB + Extras', value: '—' });
     });
 });
+
+describe('the Metacritic chip', () => {
+    const base = { playedMinutes: 60, achievements: null, lastPlayed: 0, hltbMainHours: null };
+    const slots = { stats: ['played', 'metacritic', null] as ['played', 'metacritic', null], featured: null };
+    it('shows Steam\'s score in its slot, with the /100 and its band', async () => {
+        const { gameChips } = await import('../../src/home/chips');
+        const chips = gameChips({ ...base, metacritic: 86, slots }, 0, 'en');
+        expect(chips.map((c) => c.key)).toEqual(['played', 'metacritic']);
+        expect(chips[1]).toMatchObject({ label: 'Metacritic', value: '86', suffix: '/100', tone: 'mc-good' });
+    });
+    it('keeps an empty chip when the game has no score (Michael, 2026-11-27)', async () => {
+        const { gameChips } = await import('../../src/home/chips');
+        expect(gameChips({ ...base, metacritic: null, slots }, 0, 'en')[1]).toEqual({ key: 'metacritic', label: 'Metacritic', value: '—' });
+    });
+});
+

@@ -2,7 +2,7 @@ import { Focusable } from '@decky/ui';
 import type { GamepadEvent } from '@decky/ui';
 import { memo, MouseEvent, PointerEvent as ReactPointerEvent, Ref, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { browserStores, capsuleUrls, customArtVersion, customCapsuleUrls, heroUrls, landscapeUrls } from './artwork';
-import { type HomeBack, rowBackAction, rowCancelHandler } from './homeBack';
+import { type HomeBack, pressMenuButton, rowBackAction, rowCancelHandler } from './homeBack';
 import { knownSquare, measureFirst, rememberSquare, squareCover } from './coverLook';
 import { displayInfo } from './artShrink';
 import { ArtBox, cardBox } from './cardArt';
@@ -85,7 +85,7 @@ function loadSize(url: string): Promise<{ width: number; height: number }> {
  * A square cover's art (settings coverShape): the custom cover whole when it is square, measured once per art version
  * and remembered; until then, or otherwise, the wide art's centre (coverLook.squareCover). null when not square.
  */
-function useSquareCover(appId: number, on: boolean, cover: string[]): string | null {
+function useSquareCover(appId: number, on: boolean, cover: string[]): string[] | null {
     const custom = useMemo(() => (on ? urls(() => customCapsuleUrls(appId, browserStores)) : []), [appId, on]);
     const landscape = useMemo(() => (on ? urls(() => landscapeUrls(appId, browserStores)) : []), [appId, on]);
     const version = on ? customArtVersion(appId, browserStores) : 0;
@@ -96,9 +96,10 @@ function useSquareCover(appId: number, on: boolean, cover: string[]): string | n
         if (!on || custom.length === 0 || known !== undefined) return undefined;
         let live = true;
         measureFirst(custom, loadSize).then((found) => {
-            const square = squareCover({ custom: found, landscape: [], portrait: [] })?.fit === 'whole';
-            rememberSquare(appId, version, square);
-            if (live) setMeasured({ key, url: square && found ? found.url : null });
+            const url = found && squareCover({ custom: found, landscape: [], portrait: [] })?.fit === 'whole' ? found.url : null;
+            // A file that did not load at all is not remembered: the next visit measures again.
+            if (found) rememberSquare(appId, version, url);
+            if (live) setMeasured({ key, url });
         }, () => undefined);
         return () => {
             live = false;
@@ -106,9 +107,9 @@ function useSquareCover(appId: number, on: boolean, cover: string[]): string | n
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [key, on]);
     if (!on) return null;
-    const wholeUrl = measured && measured.key === key ? measured.url : known ? custom[0] ?? null : null;
+    const wholeUrl = measured && measured.key === key ? measured.url : known ?? null;
     const pick = squareCover({ custom: wholeUrl ? { url: wholeUrl, natural: { width: 1, height: 1 } } : null, landscape, portrait: cover });
-    return pick ? pick.url : null;
+    return pick ? pick.urls : null;
 }
 
 /**
@@ -144,7 +145,7 @@ const GameCapsule = memo(function GameCapsule({ game, index, left, width, dim, w
     const squareArt = useSquareCover(appId, square, cover);
     return (
         <div className={`gh-cap${wide ? ' gh-cap-wide' : ''}${selected ? ' gh-cap-sel' : ''}${hover ? ' gh-cap-hover' : ''}${greyedOut(game, grayUninstalled) ? ' gh-cap-off' : ''}`} data-hover={`g${index}`} style={{ left: `${left}px`, width: `${width}px`, opacity: dim ? 0.35 : 1 }} onClick={(event) => onTap(index, event)}>
-            <CapsuleArt cover={squareArt ? [squareArt] : cover} art={art} blur={blur} />
+            <CapsuleArt cover={squareArt ?? cover} art={art} blur={blur} />
             {/* A game new to the library, as Steam's Home marks it, and a demo: side by side on the wide card, stacked on a capsule. */}
             {(game.isNew || game.demo) && (
                 <div className="gh-cap-marks">
@@ -240,7 +241,7 @@ export function RecentsRow({ games, selected, geometry, nav, rowStyle = 'spotlig
             onGamepadFocus={nav.onFocus}
             onButtonDown={nav.onButtonDown}
             onButtonUp={nav.onButtonUp}
-            onCancel={rowCancelHandler(rowBackAction(homeBack, at), () => nav.onSelect(0))}
+            onCancel={rowCancelHandler(rowBackAction(homeBack, at), { toFirst: () => nav.onSelect(0), openMenu: pressMenuButton })}
             onActivate={nav.onActivate}
             {...handlers}
             role="listbox"

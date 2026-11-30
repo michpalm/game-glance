@@ -56,7 +56,7 @@ describe('tabGames', () => {
     });
     it('nextSort cycles and wraps', () => {
         expect(nextSort('lastPlayed')).toBe('name');
-        expect(nextSort('size')).toBe('lastPlayed');
+        expect(nextSort('size')).toBe('metacritic'); // (Metacritic added after Size, 2026-11-27)
     });
 });
 
@@ -116,3 +116,17 @@ describe('warmPriority (Michael, PS5 check 2026-11-19)', () => {
     it('Steam\'s own hidden collections do not count as collections', () =>
         expect(warmPriority(snap).map(x => x.appId).indexOf(5)).toBeGreaterThan(warmPriority(snap).map(x => x.appId).indexOf(4)));
 });
+
+describe('sorting by Metacritic (Michael, 2026-11-27)', () => {
+    it('is the last quick sort, highest score first, games without one last by name', async () => {
+        const m = await import('../../src/library/libraryModel');
+        expect(m.SORTS).toEqual(['lastPlayed', 'name', 'playtime', 'size', 'metacritic']);
+        expect(m.SORT_LABELS.metacritic).toBe('Metacritic');
+        expect(m.nextSort('size')).toBe('metacritic');
+        expect(m.nextSort('metacritic')).toBe('lastPlayed');
+        const g = (appId: number, name: string, metacritic?: number) => ({ appId, name, playedMin: 0, lastPlayed: 0, sizeBytes: 0, installed: true, shortcut: false, ...(metacritic ? { metacritic } : {}) });
+        const snap = { games: [g(1, 'b'), g(2, 'x', 70), g(3, 'a'), g(4, 'y', 91)], installedIds: [1, 2, 3, 4], collections: [] };
+        expect(m.tabGames(snap, 'installed', 'metacritic').map(x => x.appId)).toEqual([4, 2, 3, 1]);
+    });
+});
+

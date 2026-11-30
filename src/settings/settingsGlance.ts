@@ -13,6 +13,12 @@ export interface SettingsSnapshot {
     audio?: { output?: string; outputVolume?: number; input?: string } | null;
     bluetooth?: { name: string; connected: boolean; kind: 'gamepad' | 'audio' | 'other'; percent?: number }[] | null;
     controllers?: { name: string; wireless: boolean; percent?: number }[];
+    /** The display's refresh rates when Steam can switch them (Gamescope service), for the Refresh rate picker. */
+    refreshRates?: number[] | null;
+    /** Whether the display can show HDR (Gamescope service), for the HDR switch. */
+    hdrCapable?: boolean | null;
+    /** Whether the device has a battery (SystemPowerStore.batteryState.bHasBattery), for battery-only setting rows. */
+    battery?: boolean;
 }
 export interface GlanceRow { label: string; value: string }
 export interface GlanceItem { name: string; state: string; ok: boolean }

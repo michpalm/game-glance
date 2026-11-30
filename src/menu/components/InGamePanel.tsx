@@ -24,12 +24,14 @@ interface InGameContentsProps {
     exitArmed: boolean;
     /** Game Glance's Achievements page (Steam games); without it the tile opens Steam's. */
     openAchievements?(): void;
+    /** Game Glance's Controller page (spec 2026-11-28-ingame-controller-editor); without it, Steam's. */
+    openController?(): void;
     armExit(): void;
     handoff(request: NativeRequest): void;
 }
 
 /** Stateless presentation: the game's art and this session, then its destinations as glass tiles. */
-export function InGameContents({ game, stats, sets = null, hero, logo, exitArmed, armExit, handoff, openAchievements }: InGameContentsProps) {
+export function InGameContents({ game, stats, sets = null, hero, logo, exitArmed, armExit, handoff, openAchievements, openController }: InGameContentsProps) {
     const open = (actionId: string) => () => handoff({ kind: 'game-action', appId: game.appId, gameId: game.gameId, actionId });
     const progress = stats.achievements && Math.round(stats.achievements.unlocked / stats.achievements.total * 100);
     return <div className="gg-ingame">
@@ -52,7 +54,7 @@ export function InGameContents({ game, stats, sets = null, hero, logo, exitArmed
                 : stats.achievements && <><small>{`${stats.achievements.unlocked} of ${stats.achievements.total}`}</small><span className="gg-ingame-bar"><i className="gg-ingame-progress" style={{ width: `${progress}%` }} /></span></>}</span></MenuAction>
             <MenuAction id="in-game:recordings" onAction={open('recordings')}><LuCamera aria-hidden="true" /><span className="gg-ingame-label"><strong>Screenshots</strong><small>Screenshots and recordings</small></span></MenuAction>
             <MenuAction id="in-game:guides" onAction={open('guides')}><LuBookOpen aria-hidden="true" /><span className="gg-ingame-label"><strong>Guides</strong><small>Community guides</small></span></MenuAction>
-            <MenuAction id="in-game:controller" onAction={open('controller')}><LuGamepad2 aria-hidden="true" /><span className="gg-ingame-label"><strong>Controller</strong><small>Layout for this game</small></span></MenuAction>
+            <MenuAction id="in-game:controller" onAction={openController ?? open('controller')}><LuGamepad2 aria-hidden="true" /><span className="gg-ingame-label"><strong>Controller</strong><small>Layout for this game</small></span></MenuAction>
             <MenuAction id="in-game:game-page" onAction={open('game-page')}><LuArrowUpRight aria-hidden="true" /><span className="gg-ingame-label"><strong>Open in Steam</strong><small>Game page</small></span></MenuAction>
             <MenuAction id="in-game:exit" onAction={exitArmed ? open('exit') : armExit}><LuLogOut aria-hidden="true" /><span className="gg-ingame-label"><strong>Exit game</strong><small>{exitArmed ? 'Press again to exit' : 'Asks first'}</small></span></MenuAction>
         </Focusable>
@@ -64,7 +66,7 @@ const artUrl = (art: Art | null) => art && art.mode !== 'none' ? art.url : null;
 const logoNow = (appId: number) => { const choice = knownLogo(appId, logoList(appId).key); return choice === undefined ? undefined : choice ? choice.src ?? choice.url : null; };
 
 /** Art comes from Home's resolvers: remembered once per game for the session, so revisiting the page never reloads it. */
-export function InGamePanel({ game, handoff, openAchievements }: { game: GameContext; handoff(request: NativeRequest): void; openAchievements?(): void }) {
+export function InGamePanel({ game, handoff, openAchievements, openController }: { game: GameContext; handoff(request: NativeRequest): void; openAchievements?(): void; openController?(): void }) {
     const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
     const [art, setArt] = useState<{ appId: number; url: string | null } | null>(() => { const known = heroArtFor(game.appId); return known ? { appId: game.appId, url: artUrl(known) } : null; });
     const [logo, setLogo] = useState<{ appId: number; url: string | null | undefined }>(() => ({ appId: game.appId, url: logoNow(game.appId) }));
@@ -103,6 +105,6 @@ export function InGamePanel({ game, handoff, openAchievements }: { game: GameCon
     return <InGameContents game={game} stats={readInGame(game.appId, browserInGameStores, now)}
         hero={art?.appId === game.appId ? art.url : null} logo={logo.appId === game.appId ? logo.url : undefined}
         sets={sets.appId === game.appId ? sets.summary : null}
-        openAchievements={openAchievements}
+        openAchievements={openAchievements} openController={openController}
         exitArmed={exitArmed} armExit={() => setExitArmed(true)} handoff={handoff} />;
 }

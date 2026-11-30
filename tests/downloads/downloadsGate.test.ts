@@ -16,6 +16,9 @@ describe('DownloadsGate', () => {
     it('shows Steam\'s own page when the store cannot be read', () => {
         expect(DownloadsGate({ native, bindings: bindings(true, null) })).toBe(native);
     });
+    it('shows Steam\'s own page when the Downloads page is switched off', () => {
+        expect(DownloadsGate({ native, bindings: bindings(true), enabled: false })).toBe(native);
+    });
     it('shows Game Glance\'s page otherwise', () => {
         const out = DownloadsGate({ native, bindings: bindings(true) }) as ReactElement;
         expect(out.type).toBe(DownloadsPage);

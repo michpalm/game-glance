@@ -1,4 +1,4 @@
-import { findModuleExport } from '@decky/ui';
+import { findSteamExport as findModuleExport } from '../../steam/lookup';
 import { readBattery } from '../../home/statusItems';
 import type { Stop } from '../model';
 import { PERFORMANCE_CLIENT_KEYS, type GamescopeCapabilities, type PerformanceBindings, type PerformanceState, type PerformanceValue, type PlatformCapabilities } from './performance';

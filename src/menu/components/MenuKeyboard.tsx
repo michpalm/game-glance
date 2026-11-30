@@ -1,6 +1,7 @@
 import { menuScale, menuWindowSize } from '../menuScale';
 import { hideKeyboardNavigation } from '../keyboard/navigationVisibility';
-import { Focusable, GamepadButton as B, findModule, findModuleExport, type GamepadEvent, type NavEntryPositionPreferences } from '@decky/ui';
+import { Focusable, GamepadButton as B, type GamepadEvent, type NavEntryPositionPreferences } from '@decky/ui';
+import { findSteamModuleExportsOnly as findModule, findSteamExport as findModuleExport } from '../../steam/lookup';
 import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { LuMove } from 'react-icons/lu';

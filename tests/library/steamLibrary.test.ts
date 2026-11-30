@@ -46,3 +46,12 @@ describe('createLibraryBindings', () => {
         expect(log).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('Metacritic in the Library snapshot', () => {
+    it('carries Steam\'s score on a game that has one, nothing on one without', () => {
+        const s = createLibraryBindings(store({ allGamesCollection: { allApps: [{ ...w3, metacritic_score: 93 }, ov(10, { metacritic_score: 0 })] } }), {}).read()!;
+        expect(s.games[0].metacritic).toBe(93);
+        expect('metacritic' in s.games[1]).toBe(false);
+    });
+});
+

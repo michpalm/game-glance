@@ -1,4 +1,6 @@
-import { findModule, showContextMenu } from '@decky/ui';
+import { showContextMenu } from '@decky/ui';
+import { findSteamExport, findSteamModuleExportsOnly as findModule, lookupPath } from '../steam/lookup';
+import { betaMenuModule } from '../steam/betaLookups';
 import { ComponentType, createElement, ReactElement } from 'react';
 import { LOG_PREFIX } from '../constants';
 import { memoLookup } from './moduleLookup';
@@ -52,7 +54,9 @@ export function buildGameMenu(mod: MenuModule | null, overview: unknown, ownerWi
 /** Steam's app-action module (menu component and options), looked up once on success; a miss is retried at most once a minute. */
 export const findMenuModule = memoLookup<MenuModule>('game menu', () => {
     const mod = findModule((m: any) => m && typeof m.uU === 'function' && typeof m.zq === 'function' && typeof m.AH === 'function');
-    return mod ? { uU: mod.uU, zq: mod.zq } : null;
+    if (mod) return { uU: mod.uU, zq: mod.zq };
+    // Steam's beta: the same pieces, recognised by their code (spec 2026-11-24-steam-beta-compat).
+    return lookupPath() === 'scopes' ? betaMenuModule(findSteamExport) as MenuModule | null : null;
 });
 
 type Globals = {

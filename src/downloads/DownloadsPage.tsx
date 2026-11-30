@@ -6,6 +6,7 @@ import { downloadsView, graphPath, graphScale, scheduledWhen, type CompletedRow,
 import { tr } from '../i18n/steamText';
 import { prefers24Hour } from '../home/statusItems';
 import { downloadsStyles } from './downloadsStyles';
+import { settings } from '../data/settings';
 import { createDownloadsBindings, type DownloadsBindings } from './steamDownloads';
 
 /** The graph's drawing box (mock-up A2): the Network card's inner width by its graph height, in the page's units. */
@@ -260,7 +261,7 @@ export function DownloadsPage({ bindings }: { bindings: DownloadsBindings }) {
 }
 
 /** Steam's Downloads route renders this: Game Glance's page, or Steam's own when its download store cannot be read. */
-export function DownloadsGate({ native, bindings = sharedBindings() }: { native: ReactNode; bindings?: DownloadsBindings }): ReactNode {
-    if (!bindings.available() || bindings.read() === null) return native;
+export function DownloadsGate({ native, bindings = sharedBindings(), enabled = settings.get().downloadsPage }: { native: ReactNode; bindings?: DownloadsBindings; enabled?: boolean }): ReactNode {
+    if (!enabled || !bindings.available() || bindings.read() === null) return native;
     return createElement(DownloadsPage, { bindings });
 }

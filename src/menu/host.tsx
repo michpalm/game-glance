@@ -1,6 +1,7 @@
 import * as ReactDOM from 'react-dom';
-import { findAllModules, findModule, findModuleExport } from '@decky/ui';
-import { Component, cloneElement, isValidElement, useLayoutEffect, useSyncExternalStore, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { findSteamAllModules as findAllModules, findSteamModule as findModule, findSteamExport as findModuleExport, findSteamScope, lookupPath } from '../steam/lookup';
+import { deriveMenuClasses, type MenuClasses } from '../steam/liveClasses';
+import { Component, Suspense, cloneElement, isValidElement, useLayoutEffect, useSyncExternalStore, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import type { Stop } from './model';
 import { prepareMenuPresentation } from './presentation';
 import { createMenuFrostHost, type FrostHostOptions } from './frost/host';
@@ -135,16 +136,22 @@ class MenuBoundary extends Component<{ nativeTree: ReactNode; fault(error: Error
 interface PortalAPI { createPortal(...args: unknown[]): unknown }
 /** The live API is called even when React has cached the native memo's inner function. */
 export function installMenuPortalHook(api: PortalAPI, wrap: (native: ComponentType<Record<string, unknown>>) => ComponentType<Record<string, unknown>>): Stop {
+    const menuChild = (child: unknown, target: unknown): unknown => {
+        if (!isValidElement(child) || typeof child.type !== 'function' || !child.type.toString().includes('MainNavMenuContainer')) return child;
+        const props = child.props as Record<string, unknown>;
+        const popup = props.popup as Window | undefined;
+        const document = (target as Element | undefined)?.ownerDocument;
+        if (!popup || !/^MainMenu(?:_|$)/.test(popup.name) || document?.defaultView !== popup || typeof props.open !== 'boolean') return child;
+        return { ...child, type: wrap(child.type as ComponentType<Record<string, unknown>>) };
+    };
     return ownMethod(api, 'createPortal', next => function(this: unknown, ...args: unknown[]) {
         const [child, target] = args;
-        if (isValidElement(child) && typeof child.type === 'function' && child.type.toString().includes('MainNavMenuContainer')) {
-            const props = child.props as Record<string, unknown>;
-            const popup = props.popup as Window | undefined;
-            const document = (target as Element | undefined)?.ownerDocument;
-            if (popup && /^MainMenu(?:_|$)/.test(popup.name) && document?.defaultView === popup && typeof props.open === 'boolean') {
-                args[0] = { ...child, type: wrap(child.type as ComponentType<Record<string, unknown>>) };
-            }
-        }
+        // Steam's beta portals through a helper that wraps the menu in <Suspense fallback={null}>: look one level inside.
+        if (isValidElement(child) && child.type === Suspense) {
+            const inner = (child.props as { children?: unknown }).children;
+            const replaced = menuChild(inner, target);
+            if (replaced !== inner) args[0] = { ...child, props: { ...(child.props as object), children: replaced } };
+        } else args[0] = menuChild(child, target);
         return Reflect.apply(next, this, args);
     });
 }
@@ -199,8 +206,30 @@ export function preStretchMenuViewport(document: Document, modules: readonly Pla
     return () => style.remove();
 }
 
+const isMenuBrowserView = (value: any): boolean => typeof value?.type === 'function' && value.type.toString().includes('MainMenuBrowserView');
+/**
+ * Steam's beta: the menu placeholder's class is a constant in the menu view's own module scope, not on the menu element
+ * (spec Appendix B). Every class-like string there is a candidate; deriveMenuClasses keeps the one the page proves.
+ */
+function menuViewScopeClasses(): string[] {
+    const values = (scope: object) => Object.keys(scope).map(key => { try { return (scope as Record<string, unknown>)[key]; } catch { return undefined; } });
+    const scope = findSteamScope(s => !!s && typeof s === 'object' && values(s).some(isMenuBrowserView));
+    if (!scope) return [];
+    const isClass = (v: unknown): v is string => typeof v === 'string' && /^[-_a-zA-Z0-9]+$/.test(v);
+    // The scope also holds Quick Access's view class. Before Steam marks the menu layer open the page cannot tell the two
+    // apart (Ally 2026-11-27), so the constants the menu view's own source names come first.
+    let source = '';
+    try { source = values(scope).filter(isMenuBrowserView).map(v => String((v as { type: () => void }).type.toString())).join('\n'); } catch { /* keep every candidate */ }
+    const named = Object.keys(scope).filter(key => /^[$_a-zA-Z][$\w]*$/.test(key) && new RegExp(`(^|[^$\\w])${key.replace(/\$/g, '\\$')}([^$\\w]|$)`).test(source))
+        .map(key => { try { return (scope as Record<string, unknown>)[key]; } catch { return undefined; } }).filter(isClass);
+    return named.length ? named : values(scope).filter(isClass);
+}
+
 export function stretchMenuViewport(document: Document, classes: readonly string[], source?: Document, frostContext?:(environment?:NativeFrostEnvironment|null)=>ReturnType<typeof readFrostContext>, initialFrostSession:Parameters<NonNullable<HostAttachment['setFrostSession']>>[0]=null,frostOptions:FrostHostOptions={}): ViewportRelease {
-    const styles = findModule(value => typeof value?.Container === 'string' && classes.includes(value.Container) && typeof value.ViewPlaceholder === 'string' && typeof value.Fullscreen === 'string');
+    // Steam's beta (Decky's scope search present) has no module for these: read from the page (spec Appendix B).
+    let beta: MenuClasses | null | undefined;
+    const fromPage = () => (beta === undefined ? (beta = lookupPath() === 'scopes' ? deriveMenuClasses(document, [...classes, ...menuViewScopeClasses()]) : null) : beta) ?? undefined;
+    const styles = findModule(value => typeof value?.Container === 'string' && classes.includes(value.Container) && typeof value.ViewPlaceholder === 'string' && typeof value.Fullscreen === 'string') ?? fromPage();
     const placeholder = styles?.ViewPlaceholder;
     if (typeof placeholder !== 'string' || !/^[-_a-zA-Z0-9]+$/.test(placeholder) || document.getElementsByClassName(placeholder).length !== 1) throw new Error('Native menu viewport shape changed');
     const style = document.createElement('style');
@@ -212,7 +241,7 @@ export function stretchMenuViewport(document: Document, classes: readonly string
     // The parent scrim composites the translucent child BrowserView as opaque black in-game.
     // Clear it so the glass-only custom menu has no background-blur layer.
     // Native Steam menus regain their original scrim on release.
-    const backdropStyles = findModule(value => typeof value?.BackgroundGlass === 'string' && typeof value.DrawBackground === 'string' && typeof value.Blur === 'string');
+    const backdropStyles = findModule(value => typeof value?.BackgroundGlass === 'string' && typeof value.DrawBackground === 'string' && typeof value.Blur === 'string') ?? fromPage();
     const backdrop = backdropStyles?.BackgroundGlass;
     const visible = backdropStyles?.Visible;
     const background = typeof backdrop === 'string' && /^[-_a-zA-Z0-9]+$/.test(backdrop) ? document.getElementsByClassName(placeholder)[0]?.closest<HTMLElement>(`.${backdrop}`) : null;
@@ -249,11 +278,20 @@ export function stretchMenuViewport(document: Document, classes: readonly string
     } catch (error) { style.remove(); backdropStyle.remove(); for (const release of releaseTokens) release(); throw error; }
 }
 
+/**
+ * Whether Steam's MainMenuBrowserView is there to host the menu. Stable: found by its name and its createPortal call, as
+ * rc.4. Steam's beta (Decky's scope search present) renames createPortal in its build, so its name alone is enough there.
+ */
+export function menuBrowserViewFound(): boolean {
+    const isView = (value: any, portal: boolean) => typeof value?.type === 'function' && value.type.toString().includes('MainMenuBrowserView') && (!portal || value.type.toString().includes('createPortal'));
+    if (findModuleExport(value => isView(value, true))) return true;
+    return lookupPath() === 'scopes' && !!findModuleExport(value => isView(value, false));
+}
+
 /** Native portal/window/context stay owned by Steam; no mounted React internals are modified. */
 export function registerDiscoveredMenuHost(): Stop | null {
     try {
-        const memo = findModuleExport(value => typeof value?.type === 'function' && value.type.toString().includes('MainMenuBrowserView') && value.type.toString().includes('createPortal'));
-        if (!memo || typeof ReactDOM.createPortal !== 'function') return null;
+        if (!menuBrowserViewFound() || typeof ReactDOM.createPortal !== 'function') return null;
     } catch { return null; }
     const factory: MenuHostFactory = owner => {
         if (owner.IsAnyVRWindow()) throw new Error('VR menu host is unsupported');

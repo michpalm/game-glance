@@ -1,8 +1,8 @@
 import { type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('@decky/ui', () => ({ DialogButton: 'button', Focusable: 'div', Navigation: {}, showContextMenu: () => {}, Menu: 'div', MenuItem: 'div' }));
+vi.mock('@decky/ui', () => ({ DialogButton: 'button', Focusable: 'div', Navigation: {}, showContextMenu: () => {}, Menu: 'div', MenuItem: 'div', MenuGroup: 'section' }));
 vi.mock('../../src/home/navSound', () => ({ playNavSound: vi.fn() }));
-import { CoverImg, LibraryLogo, GRID, LibraryPageView, visibleRows, type LibraryViewProps } from '../../src/library/LibraryPage';
+import { CoverImg, LibraryLogo, GRID, LibraryOptionsView, LibraryPageView, libraryGrid, visibleRows, type LibraryViewProps } from '../../src/library/LibraryPage';
 import { Tabs } from '../../src/pageKit/PageKit';
 import type { LibGame } from '../../src/library/libraryModel';
 
@@ -76,5 +76,118 @@ describe('LibraryPageView', () => {
         expect(visibleRows(13 * 20, 530)).toEqual({ first: 17, last: 24 });
         expect(visibleRows(529, 530)).toEqual({ first: 37, last: 40 });
         expect(visibleRows(0, 0)).toEqual({ first: 0, last: -1 });
+    });
+});
+
+describe('Metacritic on the Library glance (as ProtonDB)', () => {
+    it('draws the band square before the score and a quiet /100 after it', async () => {
+        const { ValueMark, ValueSuffix } = await import('../../src/home/ProtonMark');
+        const out = tree(LibraryPageView(props({ glance: { progress: [], facts: [{ label: 'Metacritic', value: '86', suffix: '/100', tone: 'mc-good' }], collections: [] } })));
+        const value = out.find(e => e.props.className === 'gg-pk-fact-value gg-library-tone' && e.props['data-tone'] === 'mc-good');
+        expect(value).toBeDefined();
+        const inside = tree(value!.props.children);
+        expect(inside.some(e => e.type === ValueMark && e.props.tone === 'mc-good')).toBe(true);
+        expect(inside.some(e => e.type === ValueSuffix && e.props.suffix === '/100' && e.props.prefix === 'gg-library')).toBe(true);
+    });
+});
+
+// Michael, 2026-11-27, round 3: 10 bigger covers a row, lined up with the tabs on both sides; the footer may cut the second row.
+describe('libraryGrid: 10 a row, edge to edge with the tabs', () => {
+    it('is 158 × 238 units with a 16-unit gap on every screen (the units follow the width)', () => {
+        for (const [w, h] of [[1500, 844], [1920, 1080], [1280, 800], [2560, 1080], [0, 0]]) {
+            expect(libraryGrid(w, h)).toEqual({ cols: 10, coverW: 158, coverH: 238, gap: 16 });
+        }
+        const g = libraryGrid(1920, 1080);
+        expect(g.cols * g.coverW + (g.cols - 1) * g.gap).toBeLessThanOrEqual(1728); // the tabs' width
+    });
+    it('mounts rows and lays covers out by the grid it is given', () => {
+        expect(visibleRows(10 * 20, 530, 10)).toEqual({ first: 17, last: 24 });
+        const grid = libraryGrid(1920, 1080);
+        const games = Array.from({ length: 30 }, (_, i) => ({ appId: i + 1, name: `G${i}`, playedMin: 0, lastPlayed: 0, sizeBytes: 0, installed: false, shortcut: false }));
+        const out = tree(LibraryPageView(props({ games, grid })));
+        const rows = out.filter(e => e.props.className === 'gg-library-row');
+        expect(rows[0].props.children).toHaveLength(10);
+        const area = out.find(e => e.props.className === 'gg-library-grid');
+        expect(area!.props.style).toEqual({ '--gg-cover-w': '158', '--gg-cover-h': '238', '--gg-cover-gap': '16' });
+    });
+});
+
+describe('LibraryOptionsView: the game menu\'s look and pages (Michael, 2026-11-29)', () => {
+    const view = (page: 'main' | 'stats', stats: string[], collections = true) => {
+        const on = { native: vi.fn(), toggle: vi.fn(), collections: vi.fn(), page: vi.fn() };
+        const el = LibraryOptionsView({ page, stats: stats as never, collections, onPage: on.page, onNative: on.native, onToggle: on.toggle, onCollections: on.collections });
+        const all = tree(el);
+        return { on, all, rows: all.filter(e => String(e.props.className ?? '').includes('gg-gm-row')) };
+    };
+    it('main: Steam\'s library, then Stats shown as a page row with its count, then the Collections check', () => {
+        const { on, rows } = view('main', ['achievements', 'played']);
+        expect(rows.map(r => text(r))).toEqual(["Steam's library", 'Stats shown|2 of 6', 'Collections']);
+        rows[0].props.onSelected();
+        expect(on.native).toHaveBeenCalled();
+        rows[1].props.onClick();
+        expect(on.page).toHaveBeenCalledWith('stats');
+        rows[2].props.onClick();
+        expect(on.collections).toHaveBeenCalledWith(false);
+        expect(rows[1].props.bInteractableItem).toBe(true);
+    });
+    it('the Stats page: a header back to the menu, a check row per stat that stays open, dimmed once six are on', () => {
+        const { on, all, rows } = view('stats', ['achievements', 'hltb', 'played', 'lastPlayed', 'disk', 'metacritic']);
+        expect(all.some(e => e.props.className === 'gg-gm gg-gm-pagehead')).toBe(true);
+        const played = rows.find(r => text(r).startsWith('Played'))!;
+        expect(played.props.bInteractableItem).toBe(true);
+        expect(tree(played).some(e => e.props.className === 'gg-gm-chk on')).toBe(true);
+        played.props.onClick();
+        expect(on.toggle).toHaveBeenCalledWith('played');
+        expect(rows.find(r => text(r).startsWith('ProtonDB'))!.props.disabled).toBe(true);
+    });
+    it('B on the Stats page goes back to the menu instead of closing it', () => {
+        const { on, all } = view('stats', ['played']);
+        all.find(e => e.props.className === 'gg-gm-page')!.props.onCancel({ stopPropagation() {}, preventDefault() {} });
+        expect(on.page).toHaveBeenCalledWith('main');
+    });
+});
+
+describe('covers with square custom art (option A)', () => {
+    const games = [{ appId: 7, name: 'Seven', playedMin: 0, lastPlayed: 0, sizeBytes: 0, installed: false, shortcut: true }];
+    it('draws a whole square on a blurred copy of itself', () => {
+        const out = tree(LibraryPageView(props({ games, coverArt: () => ({ urls: ['/c/7.png'], fit: 'whole' }) })));
+        const imgs = out.filter(e => e.type === 'img');
+        expect(imgs.map(e => [e.props.className, e.props.src])).toEqual([['gg-library-cover-blur', '/c/7.png'], ['gg-library-cover-whole', '/c/7.png']]);
+    });
+    it('reports the size of custom art still to be measured once it loads', () => {
+        const onMeasured = vi.fn();
+        const out = tree(LibraryPageView(props({ games, coverArt: () => ({ urls: ['/c/7.png', '/s/7.jpg'], fit: 'crop', measure: ['/c/7.png'] }), onMeasured })));
+        const cover = out.find(e => e.type === CoverImg && e.props.lazy)!; // (the first CoverImg is the hero)
+        cover.props.onLoaded('/c/7.png', { width: 1024, height: 1024 });
+        expect(onMeasured).toHaveBeenCalledWith(7, '/c/7.png', { width: 1024, height: 1024 });
+        cover.props.onLoaded('/s/7.jpg', { width: 600, height: 900 });
+        expect(onMeasured).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('the collections row keeps its height (Michael, PS5 2026-11-27)', () => {
+    const glance = { progress: [], facts: [], collections: [] };
+    it('is there, empty, for a game in no collection while collections are shown', () => {
+        const out = tree(LibraryPageView(props({ glance, collectionsRow: true })));
+        const row = out.find(e => e.props.className === 'gg-library-pills');
+        expect(row).toBeDefined();
+        expect(tree(row!.props.children)).toHaveLength(0);
+    });
+    it('is left out when collections are switched off', () => {
+        expect(tree(LibraryPageView(props({ glance, collectionsRow: false }))).some(e => e.props.className === 'gg-library-pills')).toBe(false);
+    });
+});
+
+
+describe('room for Steam\'s footer under the grid (Michael, 2026-11-29: covers cut into the footer on the handheld)', async () => {
+    const { footerRoomPx } = await import('../../src/library/LibraryPage');
+    const el = (top: number, height: number, parent: unknown = null) => ({ getBoundingClientRect: () => ({ top, height }), parentElement: parent });
+    const win = (w: number, h: number, footer: unknown) => ({ innerWidth: w, innerHeight: h, document: { elementFromPoint: () => footer } });
+    it('measures Steam\'s footer bar where it is drawn: on the Ally handheld it is 40 of 466, more than the scaled 33', () => {
+        const screen = el(0, 466), bar = el(426, 40, screen), pill = el(431, 32, bar);
+        expect(footerRoomPx(win(828, 466, pill) as never)).toBe(466 - 426 + 10);
+    });
+    it('never less than the scaled room that fits the TV and PS5', () => {
+        expect(footerRoomPx(win(1500, 845, null) as never)).toBe(Math.round(76 * 1500 / 1920));
     });
 });

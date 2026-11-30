@@ -161,7 +161,15 @@ describe('General', () => {
     });
     it('lists Game Glance, the look, data and updates', () => {
         const page = GeneralPage({ v: values(), a: actions() });
-        expect(ids(page)).toEqual(['gg:general:enabled', 'gg:general:libraryPage', 'gg:general:settingsPage', 'gg:general:autoPreload', 'gg:general:preload', 'gg:general:clearCache', 'gg:general:check', 'gg:general:versions']);
+        expect(ids(page)).toEqual(['gg:general:enabled', 'gg:general:libraryPage', 'gg:general:mediaPage', 'gg:general:downloadsPage', 'gg:general:storagePage', 'gg:general:settingsPage', 'gg:general:autoPreload', 'gg:general:preload', 'gg:general:clearCache', 'gg:general:check', 'gg:general:versions']);
+    });
+    it('the Library\'s own options stay in the Library\'s Options menu, never here (Michael, 2026-11-29)', () => {
+        const page = GeneralPage({ v: values({ settings: { ...settings, libraryPage: true } }), a: actions() });
+        expect(ids(page).some(id => id.startsWith('gg:general:libraryStat') || id === 'gg:general:libraryCollections')).toBe(false);
+    });
+    it('the page switches sit together under their own heading', () => {
+        const out = tree(GeneralPage({ v: values(), a: actions() }));
+        expect(out.some(e => e.type === 'h3' && e.props.children === 'Pages')).toBe(true);
     });
     it('offers the update when one is available', () => {
         const a = actions();
@@ -228,7 +236,7 @@ describe('Game info slots', () => {
     it('picker for Featured leaves out Space required, sets the slot and goes back', () => {
         const a = actions();
         const page = GameInfoPicker({ v: values(), a, slot: 'featured' });
-        expect(ids(page)).toEqual(['gg:game-page:info:featured:hltb', 'gg:game-page:info:featured:protondb', 'gg:game-page:info:featured:achievements', 'gg:game-page:info:featured:played', 'gg:game-page:info:featured:none']);
+        expect(ids(page)).toEqual(['gg:game-page:info:featured:hltb', 'gg:game-page:info:featured:protondb', 'gg:game-page:info:featured:metacritic', 'gg:game-page:info:featured:achievements', 'gg:game-page:info:featured:played', 'gg:game-page:info:featured:none']);
         expect(byId(page, 'gg:game-page:info:featured:hltb').props.selected).toBe(true);
         byId(page, 'gg:game-page:info:featured:protondb').props.onAction();
         expect(a.store.setInfoSlot).toHaveBeenCalledWith('featured', 'protondb');
@@ -237,7 +245,7 @@ describe('Game info slots', () => {
     it('picker for a stat slot lists every stat (Space required is not one: it is at the Install button) and None', () => {
         const a = actions();
         const page = GameInfoPicker({ v: values(), a, slot: 1 });
-        expect(ids(page)).toHaveLength(5);
+        expect(ids(page)).toHaveLength(6); // five stats (Metacritic since 2026-11-27) and None
         byId(page, 'gg:game-page:info:1:none').props.onAction();
         expect(a.store.setInfoSlot).toHaveBeenCalledWith(1, null);
     });

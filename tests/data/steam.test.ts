@@ -128,3 +128,12 @@ describe('steamPlayedMinutes', () => {
         expect(steamPlayedMinutes('x', 'y', undefined)).toBe(0);
     });
 });
+
+describe('readGameInfo and Metacritic', () => {
+    it('carries Steam\'s Metacritic score when the overview has one, nothing otherwise', () => {
+        expect(readGameInfo({ appid: 10, display_name: 'X', metacritic_score: 86 }, null).metacritic).toBe(86);
+        expect(readGameInfo({ appid: 10, display_name: 'X', metacritic_score: 0 }, null).metacritic).toBeUndefined();
+        expect(readGameInfo({ appid: 10, display_name: 'X' }, null).metacritic).toBeUndefined();
+    });
+});
+

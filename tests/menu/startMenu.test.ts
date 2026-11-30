@@ -66,6 +66,22 @@ describe('floating menu startup', () => {
         stop(); expect(isMenuServiceCurrent()).toBe(false); expect(listener).toHaveBeenCalledTimes(2);
         unsubscribe();
     });
+    it('restarts after a failed opening, so the next opening is Game Glance\'s again', async () => {
+        const h = harness(); await h.kv.set('menu:preferences', { enabled: true });
+        h.host.present.mockRejectedValueOnce(Error('Native menu viewport shape changed'));
+        const stop = startMenu({ ...h, restartDelayMs: 0 }); await tick();
+        h.handlers().open('home', vi.fn()); for (let i = 0; i < 5; i++) await tick();
+        expect(h.discover).toHaveBeenCalledTimes(2);
+        h.handlers().open('home', vi.fn()); await tick();
+        expect(h.host.present).toHaveBeenCalledTimes(2); stop();
+    });
+    it('stops restarting after three failures', async () => {
+        const h = harness(); await h.kv.set('menu:preferences', { enabled: true });
+        h.host.present.mockRejectedValue(Error('Native menu viewport shape changed'));
+        const stop = startMenu({ ...h, restartDelayMs: 0 }); await tick();
+        for (let n = 0; n < 5; n++) { h.handlers().open('home', vi.fn()); for (let i = 0; i < 5; i++) await tick(); }
+        expect(h.discover).toHaveBeenCalledTimes(4); stop();
+    });
     it('late load completion after unload cannot install hooks', async () => {
         const h = harness(); let release!: (value: unknown) => void;
         h.kv.get = () => new Promise(resolve => { release = resolve; }); const stop = startMenu(h); stop();

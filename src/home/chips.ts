@@ -7,6 +7,7 @@ import type { ProtonTier } from '../logic/protonTier';
 import type { GameInfoSlots } from '../logic/infoSlots';
 import { protonStat } from '../logic/cleanInfo';
 import { orderBySlots } from '../logic/slotStats';
+import { metacriticStat } from '../logic/metacritic';
 
 export interface Chip {
     key: string;
@@ -14,8 +15,10 @@ export interface Chip {
     value: string;
     /** 0..1; drawn as a thin bar under the value. */
     progress?: number;
-    /** A coloured mark before the value, by name (the ProtonDB chip: its rating; homeCss colours it). */
+    /** A coloured mark before the value, by name (ProtonDB: its rating; Metacritic: mc-good/mixed/bad; homeCss colours it). */
     tone?: string;
+    /** Quiet text after the value (Metacritic: "/100"). */
+    suffix?: string;
 }
 
 export interface GameChipInput {
@@ -31,6 +34,8 @@ export interface GameChipInput {
     addedAt?: number;
     /** The game's ProtonDB rating; null or missing (not a Steam game, no rating, not known yet) leaves the chip out. */
     protonTier?: ProtonTier | null;
+    /** Steam's Metacritic score (logic/metacritic); null or missing leaves the chip out. */
+    metacritic?: number | null;
 }
 
 /** The game's chips: everything it has, in the order of the user's info slots (a slot with nothing to show closes up). */
@@ -64,6 +69,7 @@ export function gameChips(i: GameChipInput & { slots: GameInfoSlots }, now: numb
         chips.push({ key: 'hltb', label: HLTB_TIER_LABEL[tier], value: '—' });
     }
     if (i.protonTier) chips.push(protonStat(i.protonTier));
+    chips.push(metacriticStat(i.metacritic)); // dropped below unless a slot holds it
     return orderBySlots(chips, i.slots);
 }
 

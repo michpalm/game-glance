@@ -19,7 +19,8 @@ import { GameStatusBar } from '../../components/GameStatusBar';
 import { MenuAction } from './MenuAction';
 import { MenuBar, SECTION_LABELS } from './MenuBar';
 import { GameGlanceSection } from './GameGlanceSection';
-import { ACHIEVEMENTS_VIEW, parseAchievementsView, GAME_GLANCE_VIEW, parseWifiNetworkView, WIFI_VIEW, wifiNetworkView } from '../views';
+import { ACHIEVEMENTS_VIEW, CONTROLLER_VIEW, parseAchievementsView, GAME_GLANCE_VIEW, parseWifiNetworkView, WIFI_VIEW, wifiNetworkView, BLUETOOTH_VIEW, BLUETOOTH_PAIR_VIEW, bluetoothDeviceView, parseBluetoothDeviceView } from '../views';
+import { BluetoothDevicePage, BluetoothPage, BluetoothPairPage } from './BluetoothPages';
 import { WifiNetworkPage } from './WifiNetworkPage';
 import { WifiPage } from './WifiPage';
 import { NavigatePanel } from './NavigatePanel';
@@ -33,11 +34,13 @@ import { MorePanel } from './MorePanel';
 import { SocialPanel } from './SocialPanel';
 import { InGamePanel } from './InGamePanel';
 import { AchievementsPage, libraryName, pageGame } from './AchievementsPage';
+import { ControllerPage } from './ControllerPage';
 import { NotificationsPanel } from './NotificationsPanel';
 import { PluginsSection } from './PluginsSection';
 import { pluginStyles } from '../pluginStyles';
 import { soundtrackStyles } from '../soundtrackStyles';
 import { achievementsStyles } from '../achievementsStyles';
+import { controllerStyles } from '../controllerStyles';
 import { SoundtrackSection } from './SoundtrackSection';
 import { installScreensaverWakeGuard, useScreensaverActive } from '../../screensaver/steamScreensaver';
 import type { SoundtrackService } from '../steam/soundtrack';
@@ -87,7 +90,7 @@ export function MenuShell({ persona, state, preferences, dispatch, handoff, clos
     const screensaverActive = useScreensaverActive();
     const appId = state.game?.appId;
     const homeAccent = useSyncExternalStore(shownAccent.subscribe, shownAccent.get);
-    const { accentMode, accentColor } = useSettings();
+    const { accentMode, accentColor, storagePage } = useSettings();
     const accentChoice = { accentMode, accentColor };
     useLayoutEffect(() => {
         const document = root.current?.ownerDocument;
@@ -183,6 +186,7 @@ export function MenuShell({ persona, state, preferences, dispatch, handoff, clos
         openChat={steamId => openSocialChat(social, dispatch, steamId)} social={social} failed={() => setError('Could not open Steam’s view. Use the menu button to return.')} /> : panels[state.section];
     const inGameTop = state.section === 'in-game' ? state.stack[state.stack.length - 1] : undefined;
     if (content === undefined && inGameTop === ACHIEVEMENTS_VIEW && state.game) content = <AchievementsPage game={state.game} handoff={enterNative} />;
+    if (content === undefined && inGameTop === CONTROLLER_VIEW && state.game) content = <ControllerPage game={state.game} handoff={enterNative} />;
     // Any game's Achievements page, opened straight from its game page's card (menu/openView).
     const achievementsApp = parseAchievementsView(state.stack[state.stack.length - 1]);
     if (achievementsApp !== null && !showingNotifications) { const target = pageGame(achievementsApp, state.game, libraryName); content = <AchievementsPage key={achievementsApp} game={target.game} steamList={target.steamList} handoff={enterNative} />; }
@@ -190,12 +194,17 @@ export function MenuShell({ persona, state, preferences, dispatch, handoff, clos
     // Navigate's Game Glance tile opens Game Glance's settings in place: any view on Navigate's stack is one of theirs.
     const navigateTop = state.section === 'navigate' ? state.stack[state.stack.length - 1] : undefined;
     if (content === undefined && navigateTop !== undefined) content = <GameGlanceSection top={navigateTop} dispatch={dispatch} handoff={enterNative} close={close} />;
-    if (content === undefined && state.section === 'navigate') content = <NavigatePanel handoff={enterNative} openGameGlance={() => dispatch({ type: 'push', viewId: GAME_GLANCE_VIEW })} storage={storageAvailable((globalThis as { SteamClient?: unknown }).SteamClient)} />;
+    if (content === undefined && state.section === 'navigate') content = <NavigatePanel handoff={enterNative} openGameGlance={() => dispatch({ type: 'push', viewId: GAME_GLANCE_VIEW })} storage={storageAvailable((globalThis as { SteamClient?: unknown }).SteamClient)} ownStorage={storagePage} />;
     const quickTop = state.section === 'quick-settings' ? state.stack[state.stack.length - 1] : undefined;
     const wifiNetwork = parseWifiNetworkView(quickTop);
     if (content === undefined && wifiNetwork !== null && quickSettings?.wifi) content = <WifiNetworkPage key={wifiNetwork} wifi={quickSettings.wifi} networkKey={wifiNetwork} leave={() => dispatch({ type: 'back' })} />;
     if (content === undefined && quickTop === WIFI_VIEW && quickSettings?.wifi) content = <WifiPage wifi={quickSettings.wifi} openNetwork={key => dispatch({ type: 'push', viewId: wifiNetworkView(key) })} openSteamInternet={() => enterNative({ kind: 'navigate', destination: 'settings-internet' })} keyboard={{ session: keyboard, mode: menuPreference.socialKeyboard, ownsInput: inputActive }} claimBack={claimBack} />;
-    if (content === undefined && state.section === 'quick-settings' && quickSettings) content = <QuickSettingsPanel controls={quickSettings.controls} devices={quickSettings.devices} wifi={quickSettings.wifi} openWifi={() => dispatch({ type: 'push', viewId: WIFI_VIEW })} />;
+    const bluetoothDevice = parseBluetoothDeviceView(quickTop);
+    if (content === undefined && bluetoothDevice !== null && quickSettings?.bluetooth) content = <BluetoothDevicePage key={bluetoothDevice} bluetooth={quickSettings.bluetooth} deviceId={bluetoothDevice} leave={() => dispatch({ type: 'back' })} />;
+    if (content === undefined && quickTop === BLUETOOTH_PAIR_VIEW && quickSettings?.bluetooth) content = <BluetoothPairPage bluetooth={quickSettings.bluetooth} />;
+    if (content === undefined && quickTop === BLUETOOTH_VIEW && quickSettings?.bluetooth) content = <BluetoothPage bluetooth={quickSettings.bluetooth} openDevice={id => dispatch({ type: 'push', viewId: bluetoothDeviceView(id) })} openPair={() => dispatch({ type: 'push', viewId: BLUETOOTH_PAIR_VIEW })} />;
+    if (content === undefined && state.section === 'quick-settings' && quickSettings) content = <QuickSettingsPanel controls={quickSettings.controls} devices={quickSettings.devices} wifi={quickSettings.wifi} openWifi={() => dispatch({ type: 'push', viewId: WIFI_VIEW })}
+        bluetooth={quickSettings.bluetooth} openBluetooth={() => dispatch({ type: 'push', viewId: BLUETOOTH_VIEW })} />;
     if (content === undefined && state.section === 'performance' && performance) content = <PerformancePanel performance={performance} />;
     if (content === undefined && state.section === 'social' && social) content = <SocialPanel persona={persona} social={social} entered={state.stack[state.stack.length - 1] === 'social-chat'} keyboard={keyboard} keyboardMode={menuPreference.socialKeyboard} ownsInput={inputActive}
         enter={id => { if (state.stack[state.stack.length - 1] !== 'social-chat') dispatch({ type: 'push', viewId: 'social-chat' }); void social.enter(id); }}
@@ -211,7 +220,7 @@ export function MenuShell({ persona, state, preferences, dispatch, handoff, clos
         const key = (event.target as HTMLElement).closest?.<HTMLElement>('[data-gg-focus]')?.dataset.ggFocus;
         if (rememberFocusKey(key)) dispatch({ type: 'focus', section: state.section, key });
     }}>
-        <style>{menuStyles + pluginStyles + soundtrackStyles + achievementsStyles}</style>
+        <style>{menuStyles + pluginStyles + soundtrackStyles + achievementsStyles + controllerStyles}</style>
         <GameStatusBar menuOverlay />
         <header><div className="gg-menu-caption-actions"><MenuAction id="notifications" className="gg-menu-notifications" frostRegion="notifications" ariaLabel={badgeCount > 0 ? `${badgeCount} unread notifications` : 'Notifications'} selected={showingNotifications} onAction={() => notifications ? dispatch(showingNotifications ? { type: 'back' } : { type: 'push', viewId: 'notifications' }) : enterNative({ kind: 'qam', tab: 'notifications' })}><span className="gg-menu-notification-count" aria-hidden="true">{badgeCount > 99 ? '99+' : badgeCount > 0 ? badgeCount : ''}</span><LuBell aria-hidden="true" /></MenuAction></div></header>
         <MenuBar state={state} dispatch={dispatch} />

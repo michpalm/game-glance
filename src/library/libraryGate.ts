@@ -1,4 +1,4 @@
-import { usesStat, type GameInfoSlots } from '../logic/infoSlots';
+import type { LibraryStatId } from './libraryStats';
 import { keepsNative, routeChoice, type LibrarySnapshot, type RouteChoice } from './libraryModel';
 import { libraryMemory } from './libraryState';
 
@@ -27,8 +27,8 @@ export function gateChoice({ enabled, snapshot, path, native }: GateInput, previ
     return routeChoice(path, snapshot);
 }
 
-/** ProtonDB is asked only while it is in a Game info slot, as on Home and the game page (it sends the app id out). */
-export const libraryProtonWanted = (slots: GameInfoSlots): boolean => usesStat(slots, 'protondb');
+/** ProtonDB is asked only while the Library shows it (library/libraryStats; it sends the app id out), as on Home. */
+export const libraryProtonWanted = (stats: readonly LibraryStatId[]): boolean => stats.includes('protondb');
 
 interface History { location?: { pathname?: string }; listen?(changed: () => void): unknown }
 let stopReset: (() => void) | null = null;

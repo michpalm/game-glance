@@ -29,7 +29,7 @@ import { installCalmFilter } from '../styles/tokens';
 import { HeroBackground } from './HeroBackground';
 import { neighbourIds } from './heroLayers';
 import { HERO_PRELOAD_DELAY_MS, HERO_PRELOAD_RADIUS, RETURN_TIMINGS } from './motion';
-import { playRow, steamEnterOffCss } from '../styles/theme';
+import { fillMissingTransition, playRow, steamEnterOffCss } from '../styles/theme';
 import { takeReturn } from './returnNote';
 import { endReturnGlide, startReturnGlide } from './returnGlide';
 import { applyClosing, CLOSING_ATTR } from './closeMotion';
@@ -178,7 +178,9 @@ export function SpotlightHome() {
         return () => clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-    const enterOff = useMemo(() => (back ? steamEnterOffCss() : ''), [back]);
+    // Steam beta: its page fade is named from Home's own place in the page once (styles/theme fillMissingTransition).
+    const [fadeNamed, setFadeNamed] = useState(0);
+    const enterOff = useMemo(() => (back ? steamEnterOffCss() : ''), [back, fadeNamed]);
     const data = useHomeData(recentIndex);
     const focusIndex = clampFocus(data.games.length, recentIndex);
     const onLibrary = isLibraryFocus(data.games.length, focusIndex);
@@ -228,6 +230,7 @@ export function SpotlightHome() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [resolved, gameIds, data.recentsSettled]);
     const rootRef = useRef<HTMLDivElement>(null);
+    useEffect(() => { if (fillMissingTransition(rootRef.current)) setFadeNamed((n) => n + 1); }, []);
     // Hover looks follow a mouse (mouseMode), on Steam's document, which the game page shares.
     useEffect(() => {
         const doc = rootRef.current?.ownerDocument;
@@ -719,6 +722,7 @@ export function SpotlightHome() {
                     achievements={data.featuredFacts?.achievements}
                     playTime={data.featuredFacts?.playTime ?? { minutes: data.playedMinutes, twoWeeks: 0, lastPlayed: 0, icon: null, purchased: 0, reviews: null }}
                     compat={data.featuredFacts?.compat}
+                    metacritic={data.featuredFacts?.metacritic}
                     now={Math.floor(Date.now() / 1000)}
                 />
             </div>}

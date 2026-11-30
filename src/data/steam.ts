@@ -1,3 +1,4 @@
+import { metacriticScore } from '../logic/metacritic';
 import { fetchNoCors } from '@decky/api';
 import { HeroicRef, parseHeroicLaunch } from '../logic/heroic';
 import { LutrisRef, parseLutrisLaunch } from '../logic/lutris';
@@ -13,6 +14,8 @@ export interface GameInfo {
     achievements: { achieved: number; total: number } | null;
     heroic: HeroicRef | null; // set when Heroic Games Launcher added this shortcut
     lutris: LutrisRef | null; // set when Lutris added this shortcut
+    /** Steam's Metacritic score (1..100, logic/metacritic); absent when the game has none. */
+    metacritic?: number;
 }
 
 const SHORTCUT_APP_TYPE = 1073741824;
@@ -63,6 +66,7 @@ export function readGameInfo(overview: unknown, details: unknown): GameInfo {
     const d = details as AnyRecord;
     const appId = Number(o?.appid ?? 0) || 0;
     const isShortcut = isShortcutApp(appId, o?.app_type);
+    const metacritic = metacriticScore(o);
     const a = d?.achievements as AnyRecord;
     const total = Number(a?.nTotal ?? 0);
     const achievements = !isShortcut && Number.isFinite(total) && total > 0
@@ -76,6 +80,7 @@ export function readGameInfo(overview: unknown, details: unknown): GameInfo {
         achievements,
         heroic: isShortcut ? parseHeroicLaunch(d?.strShortcutLaunchOptions as string | undefined) : null,
         lutris: isShortcut ? parseLutrisLaunch(d?.strShortcutLaunchOptions as string | undefined) : null,
+        ...(metacritic !== null ? { metacritic } : {}),
     };
 }
 

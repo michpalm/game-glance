@@ -1,4 +1,5 @@
-import { DialogButton, Focusable, Navigation } from '@decky/ui';
+import { DialogButton, Focusable, Navigation, SliderField, ToggleField } from '@decky/ui';
+import { panelBehaviour } from '../pageKit/panelScroll';
 import { Component, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import type { IconType } from 'react-icons';
 import {
@@ -14,6 +15,7 @@ import { takeSteamFocus } from '../home/steamFocus';
 import { PageFrame, type PadEvent } from '../pageKit/PageKit';
 import { routeSource, type RouteSource } from '../search/steam';
 import { glanceFor, type Glance, type SettingsSnapshot } from './settingsGlance';
+import { editRows, stepChoice, type ChoiceRow, type EditRow, type SliderRow } from './editRows';
 import { closedPreview, entryOf, GROUPS, jumpGroup, moveFocus, steamRoute, type EntryKey } from './settingsModel';
 import { settingsGateChoice, settingsMemory } from './settingsState';
 import { settingsStyles } from './settingsStyles';
@@ -41,6 +43,61 @@ export interface SettingsViewProps {
     onPanelBack(): void;
     /** The page's background art (the last played game's hero), blurred by the kit; none: the kit's shade alone. */
     backdrop: string | null;
+    /** The focused entry's own settings to change in place (editRows), and the change (Steam's setter). */
+    edits?: EditRow[];
+    onEdit?(key: string, value: boolean | number): void;
+    /** A or Right on an entry with settings: focus goes into its panel's first control (Michael, 2026-11-29). */
+    onEnter?(): void;
+}
+/** The info row each control already shows (the control wins). */
+const COVERS: Record<string, string> = {
+    gamescope_hdr_enabled: 'HDR', gamescope_display_refresh_rate: 'Refresh rate', 'ui:auto-scale': 'Scale', 'ui:scale': 'Scale',
+    system_idle_suspend_battery_sec: 'Sleep on battery', system_idle_suspend_ac_sec: 'Sleep plugged in', system_idle_screensaver_ac_sec: 'Screen saver plugged in',
+};
+
+/** A1 picker: ‹ value ›. Left and Right step (stopping at the ends), A steps on and wraps (Settings Panels Round 2). */
+function ChoiceControl({ row, onEdit }: { row: ChoiceRow; onEdit(key: string, value: number): void }) {
+    const step = (dir: -1 | 1) => { const v = stepChoice(row, dir); if (v !== null) { playNavSound('BasicNav'); onEdit(row.key, v); } };
+    return <Button className="gg-settings-edit gg-settings-choice" data-gg-focus={`settings-edit:${row.key}`} onOKActionDescription="Change"
+        onClick={() => onEdit(row.key, row.options[(row.index + 1) % row.options.length].value)}
+        onButtonDown={(evt: PadEvent) => {
+            const b = Number(evt?.detail?.button);
+            if (b !== 11 && b !== 12) return;
+            evt.preventDefault?.(); evt.stopPropagation?.();
+            step(b === 11 ? -1 : 1);
+        }}>
+        <span className="gg-settings-edit-label">{row.label}</span>
+        <span className="gg-settings-choice-value"><span className="gg-settings-arrow" data-off={row.index === 0 || undefined}>‹</span>{row.options[row.index]?.label}<span className="gg-settings-arrow" data-off={row.index === row.options.length - 1 || undefined}>›</span></span>
+    </Button>;
+}
+
+/** Steam waits 700 ms after the last move before switching the refresh rate (sp.js nDebounceMs); so does the slider. */
+const SLIDER_WAIT_MS = 700;
+const waiting = new Map<string, ReturnType<typeof setTimeout>>();
+/** The refresh rate as a slider over the display's rates (Michael, 2026-11-28: like Steam's), the rate in words beside it. */
+export function SliderControl({ row, onEdit }: { row: SliderRow; onEdit(key: string, value: number): void }) {
+    return <div className="gg-settings-edit gg-settings-slider" data-gg-focus={`settings-edit:${row.key}`}>
+        <SliderField highlightOnFocus={false} label={<span className="gg-settings-slider-label"><span>{row.label}</span><output>{row.options[row.index]?.label}</output></span>}
+            value={row.index} min={0} max={row.options.length - 1} step={1} showValue={false} notchTicksVisible={false}
+            onChange={(i: number) => {
+                const value = row.options[Math.round(i)]?.value;
+                if (value === undefined) return;
+                const was = waiting.get(row.key); if (was) clearTimeout(was);
+                waiting.set(row.key, setTimeout(() => { waiting.delete(row.key); onEdit(row.key, value); }, SLIDER_WAIT_MS));
+            }} />
+    </div>;
+}
+
+function EditRows({ rows, onEdit }: { rows: EditRow[]; onEdit(key: string, value: boolean | number): void }) {
+    return <Area className="gg-settings-edits" flow-children="column">{rows.map(r => r.kind === 'heading'
+        ? <p key={`h:${r.text}`} className="gg-settings-subhead">{r.text}</p>
+        : r.kind === 'toggle'
+            ? <div key={r.key} className="gg-settings-edit gg-settings-toggle" data-gg-focus={`settings-edit:${r.key}`}>
+                <ToggleField highlightOnFocus={false} label={r.label} description={r.sub} checked={r.value} onChange={(v: boolean) => onEdit(r.key, r.invert ? !v : v)} />
+            </div>
+            : r.kind === 'slider' ? <SliderControl key={r.key} row={r} onEdit={onEdit} />
+            : <ChoiceControl key={r.key} row={r} onEdit={onEdit} />)}
+    </Area>;
 }
 
 /** The most recently played game's app id (shortcuts included); null when nothing has been played. */
@@ -59,6 +116,12 @@ function listButtons(p: SettingsViewProps, scope: 'page' | 'entries') {
         const b = Number(evt?.detail?.button);
         const entries = GROUPS.find(g => g.entries.some(e => e.key === p.focus))?.entries ?? [];
         let next: EntryKey | null = null;
+        if (scope === 'entries' && b === 12 && canEnter(p)) {
+            evt.preventDefault?.();
+            evt.stopPropagation?.();
+            p.onEnter!();
+            return;
+        }
         if (scope === 'page' && (b === 5 || b === 6)) next = jumpGroup(p.focus, b === 5 ? -1 : 1);
         else if (scope === 'entries' && b === 9 && entries[0]?.key === p.focus) next = moveFocus(p.focus, 'up');
         else if (scope === 'entries' && b === 10 && entries[entries.length - 1]?.key === p.focus) next = moveFocus(p.focus, 'down');
@@ -71,18 +134,26 @@ function listButtons(p: SettingsViewProps, scope: 'page' | 'entries') {
     };
 }
 
+/** The focused entry has settings to change in the panel. */
+const canEnter = (p: SettingsViewProps) => !!p.onEnter && !!p.onEdit && (p.edits ?? []).some(e => e.kind !== 'heading');
+
+/** The panel's scroll and Up hold (pageKit/panelScroll). */
+const SETTINGS_PANEL = panelBehaviour();
+
 function Panel({ p }: { p: SettingsViewProps }) {
     const Icon = ICONS[p.focus];
     const g = p.glance;
-    return <Area className="gg-settings-panel" flow-children="column" onCancelActionDescription="Back"
+    // Up on the first control stays here: only Back leaves the panel (Michael, 2026-11-29). Steam's Panel takes onMoveUp.
+    return <Area ref={SETTINGS_PANEL.ref} {...({ onMoveUp: SETTINGS_PANEL.onMoveUp } as object)} className="gg-settings-panel" flow-children="column" onCancelActionDescription="Back"
         onCancelButton={(evt?: PadEvent) => { evt?.preventDefault?.(); evt?.stopPropagation?.(); p.onPanelBack(); }}>
         <div className="gg-settings-head"><Icon /><div><h2 className="gg-settings-title">{g.title}</h2><p className="gg-settings-desc">{g.description}</p></div></div>
         {g.items.length > 0 && <div className="gg-settings-items">{g.items.map(i => <div key={i.name} className="gg-settings-item">
             <span className="gg-settings-item-name">{i.name}</span><span className="gg-settings-item-state" data-ok={i.ok}>{i.state}</span>
         </div>)}</div>}
-        {g.rows.length > 0 && <div className="gg-settings-rows">{g.rows.map(r => <div key={r.label} className="gg-settings-row">
+        {g.rows.length > 0 && <div className="gg-settings-rows">{g.rows.filter(r => !(p.edits ?? []).some(e => e.kind !== 'heading' && COVERS[e.key] === r.label)).map(r => <div key={r.label} className="gg-settings-row">
             <span>{r.label}</span><span className="gg-settings-row-value">{r.value}</span>
         </div>)}</div>}
+        {p.edits && p.edits.length > 0 && p.onEdit && <EditRows rows={p.edits} onEdit={p.onEdit} />}
         {g.inMenu && <div className="gg-settings-menu"><LuCircleCheck /><span>{g.inMenu}</span></div>}
         <div className="gg-settings-foot">
             <Button className="gg-settings-more" data-gg-focus="settings:more" onClick={() => p.onOpen(p.focus)} onOKActionDescription="Open">
@@ -107,8 +178,8 @@ export function SettingsPageView(p: SettingsViewProps) {
                     <p className="gg-pk-eyebrow">{g.name}</p>
                     <Area className="gg-settings-entries" flow-children="column" onButtonDown={listButtons(p, 'entries')}>{g.entries.map(e => {
                         const Icon = ICONS[e.key];
-                        return <Button key={e.key} className="gg-settings-entry" data-gg-focus={`settings:${e.key}`} onClick={() => p.onOpen(e.key)}
-                            onOKActionDescription="Open" onFocus={() => p.onFocus(e.key)}><Icon /><span>{e.name}</span></Button>;
+                        return <Button key={e.key} className="gg-settings-entry" data-gg-focus={`settings:${e.key}`} onClick={() => (e.key === p.focus && canEnter(p) ? p.onEnter!() : p.onOpen(e.key))}
+                            onOKActionDescription={e.key === p.focus && canEnter(p) ? 'Change' : 'Open'} onFocus={() => p.onFocus(e.key)}><Icon /><span>{e.name}</span></Button>;
                     })}</Area>
                 </div>
                 : <div key={g.name} className="gg-settings-group">
@@ -121,6 +192,15 @@ export function SettingsPageView(p: SettingsViewProps) {
 }
 
 // ---- The live page ---------------------------------------------------------------------------------------------------
+
+/** Focus on a panel's first control (Steam's own focusables: our buttons and its ToggleField and SliderField rows). */
+function focusFirst(root: Element | null | undefined): boolean {
+    const el = root?.querySelector<HTMLElement>('button, .Focusable');
+    if (!el) return false;
+    el.focus({ preventScroll: true });
+    takeSteamFocus(el);
+    return true;
+}
 
 function focusKey(root: ParentNode | null | undefined, key: string): boolean {
     const el = root?.querySelector<HTMLElement>(`[data-gg-focus="${key}"]`);
@@ -170,6 +250,13 @@ export function SettingsPage({ readers }: { readers: SettingsReaders }) {
         if (placeOn.current && focusKey(host.current, `settings:${placeOn.current}`)) placeOn.current = null;
     });
 
+    // Changing a setting (A1): Steam's own setter, the row shows the new value at once, then Steam's own state is read back.
+    const onEdit = (key: string, value: boolean | number) => {
+        if (!readers.write(key, value)) return;
+        setSnap(s => ({ ...s, client: { ...(s.client ?? {}), [key]: value } }));
+        setTimeout(() => setSnap(s => ({ ...s, ...readers.readNow() })), 400);
+    };
+    const edits = editRows(focus, snap.client ?? {}, { battery: snap.battery === true, hdrCapable: snap.hdrCapable ?? undefined, refreshRates: snap.refreshRates ?? undefined, settings: snap.settings });
     const onMove = (key: EntryKey) => { placeOn.current = key; setFocus(key); settingsMemory.remember({ focus: key }); };
     const onFocus = (key: EntryKey) => { if (key !== focus) { setFocus(key); settingsMemory.remember({ focus: key }); } };
     const onOpen = (key: EntryKey) => {
@@ -178,7 +265,8 @@ export function SettingsPage({ readers }: { readers: SettingsReaders }) {
     };
     return <div ref={host} style={{ height: '100%' }}>
         <SettingsPageView focus={focus} glance={glanceFor(snap, focus)} onFocus={onFocus} onMove={onMove} onOpen={onOpen} onBack={() => Navigation.NavigateBack()}
-            onPanelBack={() => focusKey(host.current, `settings:${focus}`)} backdrop={backdrop} />
+            onPanelBack={() => focusKey(host.current, `settings:${focus}`)} backdrop={backdrop} edits={edits} onEdit={onEdit}
+            onEnter={() => focusFirst(host.current?.querySelector('.gg-settings-edits'))} />
     </div>;
 }
 

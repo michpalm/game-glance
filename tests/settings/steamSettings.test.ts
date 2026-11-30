@@ -67,3 +67,43 @@ describe('readLive (Review Focus 2)', () => {
         expect((await createSettingsReaders(g, backend()).readLive()).display).toBeNull();
     });
 });
+
+describe('changing a setting (Settings panels, 2026-11-28)', () => {
+    it('goes through Steam\'s own setter (settingsStore.GetClientSetting(key)[1]) and says whether it could', () => {
+        const set = vi.fn();
+        const g = { settingsStore: { m_ClientSettings: { enable_ui_sounds: true }, GetClientSetting: (k: string) => (k === 'enable_ui_sounds' ? [true, set] : [undefined, undefined]) } };
+        const r = createSettingsReaders(g, backend());
+        expect(r.write('enable_ui_sounds', false)).toBe(true);
+        expect(set).toHaveBeenCalledWith(false);
+        expect(r.write('nope', true)).toBe(false);
+        expect(createSettingsReaders({ settingsStore: { GetClientSetting: () => { throw new Error('x'); } } }, backend()).write('a', 1)).toBe(false);
+    });
+    it('knows whether the device has a battery (SystemPowerStore), for the battery-only rows', () => {
+        expect(createSettingsReaders({ SystemPowerStore: { batteryState: { bHasBattery: false } } }, backend()).readNow().battery).toBe(false);
+        expect(createSettingsReaders({ SystemPowerStore: { batteryState: { bHasBattery: true } } }, backend()).readNow().battery).toBe(true);
+        expect(createSettingsReaders({}, backend()).readNow().battery).toBeUndefined();
+    });
+});
+
+describe('the UI scale and the refresh rates (2026-11-28)', () => {
+    it('sets the scale through Steam\'s Window calls, as its Display page does', () => {
+        const auto = vi.fn(), manual = vi.fn();
+        const r = createSettingsReaders({ SteamClient: { Window: { SetGamepadUIAutoDisplayScale: auto, SetGamepadUIManualDisplayScaleFactor: manual } } }, backend());
+        expect(r.write('ui:auto-scale', false)).toBe(true);
+        expect(auto).toHaveBeenCalledWith(false);
+        expect(r.write('ui:scale', 1.2)).toBe(true);
+        expect(manual).toHaveBeenCalledWith(1.2);
+        expect(createSettingsReaders({}, backend()).write('ui:scale', 1)).toBe(false);
+    });
+    it('reads the display\'s refresh rates from Steam\'s Gamescope service, only when it can switch them', async () => {
+        const msg = (state: object) => ({ BSuccess: () => true, Body: () => ({ toObject: () => ({ state }) }) });
+        const svc = (state: object) => ({ GetState: async () => msg(state) });
+        const r = createSettingsReaders({}, backend(), 3000, () => svc({ is_refresh_rate_switching_supported: true, active_display_info: { supported_refresh_rates: [60, 120] } }));
+        expect((await r.readLive()).refreshRates).toEqual([60, 120]);
+        const hdr = createSettingsReaders({}, backend(), 3000, () => svc({ is_refresh_rate_switching_supported: false, active_display_info: { is_hdr_capable: true } }));
+        expect((await hdr.readLive()).hdrCapable).toBe(true);
+        const off = createSettingsReaders({}, backend(), 3000, () => svc({ is_refresh_rate_switching_supported: false, active_display_info: { supported_refresh_rates: [60, 120] } }));
+        expect((await off.readLive()).refreshRates).toBeNull();
+        expect((await createSettingsReaders({}, backend(), 3000, () => undefined).readLive()).refreshRates).toBeNull();
+    });
+});

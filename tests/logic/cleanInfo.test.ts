@@ -84,3 +84,20 @@ describe('the featured HowLongToBeat time (#97)', () => {
         expect(cleanStats({ playedMinutes: 0, achievements: null }, found, 'en').find(s => s.key === 'hltb')!.label).toBe('HLTB main');
     });
 });
+
+describe('Metacritic on the game page', () => {
+    it('adds the score where a slot holds it, and an empty one without', async () => {
+        const { cleanStats } = await import('../../src/logic/cleanInfo');
+        const slots = { stats: ['metacritic', 'played', null] as ['metacritic', 'played', null], featured: null };
+        const game = { playedMinutes: 0, achievements: null };
+        expect(cleanStats(game, undefined, 'en', null, slots, undefined, 'main', 62)[0]).toMatchObject({ key: 'metacritic', value: '62', suffix: '/100', tone: 'mc-mixed' });
+        expect(cleanStats(game, undefined, 'en', null, slots, undefined, 'main', null)[0]).toEqual({ key: 'metacritic', label: 'Metacritic', value: '—' });
+    });
+    it('keeps Home\'s Metacritic chip when the page row is built from Home', async () => {
+        const { homeCleanStats } = await import('../../src/logic/cleanInfo');
+        const slots = { stats: ['played', 'metacritic', null] as ['played', 'metacritic', null], featured: null };
+        const chips = [{ key: 'metacritic', label: 'Metacritic', value: '86', suffix: '/100', tone: 'mc-good' }];
+        expect(homeCleanStats(chips, 60, undefined, 'en', null, slots).map((s) => s.key)).toEqual(['played', 'metacritic']);
+    });
+});
+

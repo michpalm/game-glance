@@ -50,10 +50,10 @@ describe('review fix 3: B from a game page returns to the tab you left', () => {
     it('/library alone opens the remembered tab', () => expect(initialTab(null, { ...libraryMemory.get(), tab: 'installed', entry: null })).toBe('installed'));
 });
 
-describe('review fix 4: ProtonDB only when it is in a Game info slot', () => {
-    it('follows the Game info slots', () => {
-        expect(libraryProtonWanted({ stats: ['played', 'achievements', null], featured: 'hltb' })).toBe(false);
-        expect(libraryProtonWanted({ stats: ['played', 'protondb', null], featured: 'hltb' })).toBe(true);
+describe('review fix 4: ProtonDB only when it is asked for', () => {
+    it('follows the Library\'s own stats since round 3 (2026-11-27), no longer the Game info slots', () => {
+        expect(libraryProtonWanted(['played', 'achievements'])).toBe(false);
+        expect(libraryProtonWanted(['played', 'protondb'])).toBe(true);
     });
 });
 

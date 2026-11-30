@@ -17,8 +17,11 @@ export const pageKitStyles = tokenCss('.gg-pk') + `
 .gg-pk-backdrop{position:absolute;inset:${u(-80)};background-size:cover;background-position:center;filter:var(--gg-art-fill-dim);opacity:.55}
 .gg-pk-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,10,.35),rgba(5,7,10,.75))}
 .gg-pk-title{position:absolute;left:${u(96)};top:${u(66)};margin:0;font-size:${u(46)};font-weight:var(--gg-weight-heading);line-height:1.2;z-index:2}
-.gg-pk-tabs{display:flex;align-items:center;gap:${u(10)};max-width:100%}
+.gg-pk-tabs{display:flex;align-items:center;gap:${u(18)};max-width:100%}
 .gg-pk-tabs-list{position:relative;flex:1;min-width:0;display:flex;gap:${u(10)};overflow-x:auto;scrollbar-width:none;padding:${u(4)};margin:${u(-4)}}
+.gg-pk-tabs-list[data-more-right]{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - ${u(64)}),transparent);mask-image:linear-gradient(to right,#000 calc(100% - ${u(64)}),transparent)}
+.gg-pk-tabs-list[data-more-left]{-webkit-mask-image:linear-gradient(to right,transparent,#000 ${u(64)});mask-image:linear-gradient(to right,transparent,#000 ${u(64)})}
+.gg-pk-tabs-list[data-more-left][data-more-right]{-webkit-mask-image:linear-gradient(to right,transparent,#000 ${u(64)},#000 calc(100% - ${u(64)}),transparent);mask-image:linear-gradient(to right,transparent,#000 ${u(64)},#000 calc(100% - ${u(64)}),transparent)}
 .gg-pk-bumper{flex:none;display:inline-flex;align-items:center;justify-content:center;width:${u(40)};height:${u(26)};border-radius:${u(8)};background:rgba(255,255,255,.16);font-size:${u(14)};font-weight:var(--gg-weight-heading)}
 ${TAB}{flex:none;width:auto;min-width:0;margin:0;padding:${u(8)} ${u(14)};border-radius:var(--gg-r-pill);border:none;font:inherit;font-size:${u(19)};font-weight:var(--gg-weight-heading);text-transform:none;white-space:nowrap;cursor:default;color:var(--gg-text);text-shadow:none;background:rgba(255,255,255,.09);box-shadow:none;transition:background var(--gg-fast),color var(--gg-fast)}
 ${TAB}[aria-selected="true"]{background:rgba(255,255,255,.92);color:#10141a}

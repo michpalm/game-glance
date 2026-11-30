@@ -28,7 +28,7 @@ describe('Power from the Game Glance menu', () => {
     });
 });
 describe('menu native destinations', () => {
-    it.each([['home','/library/home'],['store','/steamweb'],['downloads','/library/downloads'],['settings','/settings'],['settings-internet','/settings/internet'],['media','/media/grid'],['storage','/game-glance/storage']] as const)('maps %s to its native route', async (destination,path) => {
+    it.each([['home','/library/home'],['store','/steamweb'],['downloads','/library/downloads'],['settings','/settings'],['settings-internet','/settings/internet'],['settings-storage','/settings/storage'],['media','/media/grid'],['storage','/game-glance/storage']] as const)('maps %s to its native route', async (destination,path) => {
         const h = harness(); await h.routes.open({kind:'navigate',destination}); expect(h.b.navigate).toHaveBeenCalledWith(path); expect(h.b.deactivate).toHaveBeenCalledTimes(1);
     });
     it('deactivates before navigation and closes the side menu after navigation', async () => {

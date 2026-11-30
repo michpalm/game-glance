@@ -189,3 +189,39 @@ describe('pageAchievementFacts', () => {
         expect(pageAchievementFacts(details, false)?.achieved).toBe(1);
     });
 });
+
+describe('metacriticView (F3: the score against your own library)', () => {
+    const lib = (n: number, from = 40) => Array.from({ length: n }, (_, i) => from + i); // 40, 41, …
+    it('shows the score tile in its band, the verdict and the game\'s place among your scored games', async () => {
+        const { metacriticView } = await import('../../src/logic/featuredViews');
+        const v = metacriticView(86, [...lib(40), 86]); // 41 scored games; 86 is above all of 40..79
+        expect(v.title).toBe('Metacritic');
+        expect(v.icon).toMatchObject({ score: 86, tone: 'mc-good', label: 'Generally Favorable', value: 'Top 3% of your library' });
+        expect(v.caption).toBe('Ranked among the 41 games in your library with a score');
+        expect(v.dots?.at).toBe(v.dots!.tones.length - 1);
+    });
+    it('ranks ties together and counts the game itself even when the library list misses it', async () => {
+        const { metacriticView } = await import('../../src/logic/featuredViews');
+        expect(metacriticView(70, [90, 80, 70, 70, 60, 50, 40, 30, 20]).icon?.value).toBe('Top 34% of your library'); // 3rd of 9
+        expect(metacriticView(95, [10, 20, 30, 40]).icon?.value).toBe('Top 20% of your library'); // added: 1st of 5
+    });
+    it('with fewer than five scored games says the place in words, and alone says so', async () => {
+        const { metacriticView } = await import('../../src/logic/featuredViews');
+        expect(metacriticView(62, [62, 80, 30]).icon?.value).toBe('2nd of 3 in your library');
+        expect(metacriticView(62, [62]).icon?.value).toBe('The only scored game in your library');
+        expect(metacriticView(62, [62]).caption).toBeNull();
+    });
+    it('draws at most 60 dots, lowest score first, each in its band, the game\'s own dot kept', async () => {
+        const { metacriticView } = await import('../../src/logic/featuredViews');
+        const v = metacriticView(55, lib(61, 40).concat(lib(100, 1).slice(0, 39)));
+        expect(v.dots!.tones.length).toBe(60);
+        expect(v.dots!.tones[0]).toBe('mc-bad');
+        expect(v.dots!.tones[59]).toBe('mc-good');
+        expect(v.dots!.tones[v.dots!.at]).toBe('mc-mixed');
+    });
+    it('says so when Steam has no score for the game', async () => {
+        const { metacriticView } = await import('../../src/logic/featuredViews');
+        expect(metacriticView(null, [80])).toMatchObject({ title: 'Metacritic', empty: 'No Metacritic score on Steam' });
+    });
+});
+

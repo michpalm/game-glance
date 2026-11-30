@@ -1,4 +1,5 @@
-import { beforePatch, findModuleExport } from '@decky/ui';
+import { beforePatch } from '@decky/ui';
+import { findSteamExport as findModuleExport } from '../steam/lookup';
 import { createElement, type ComponentType } from 'react';
 import { findMenuModule } from '../home/gameMenu';
 import { memoLookup } from '../home/moduleLookup';

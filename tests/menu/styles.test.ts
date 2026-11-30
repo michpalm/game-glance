@@ -325,3 +325,12 @@ it('the Resume art has no focus ring: the play button and a brighter art show it
     expect(menuStyles).toMatch(/gg-ingame-hero\.DialogButton:is\(\.gpfocus,:focus-visible\) \.gg-ingame-art\{filter:brightness\(1\)\}/);
     expect(menuStyles).toMatch(/gg-ingame-hero\.DialogButton:is\(\.gpfocus,:focus-visible\) \.gg-ingame-play\{background:#fff/);
 });
+
+describe('Bluetooth rows (2026-11-27)', () => {
+    it('show the battery, the searching hint and a Pair pill in the Wi-Fi rows\' type', async () => {
+        const { menuStyles } = await import('../../src/menu/styles');
+        expect(menuStyles).toMatch(/\.gg-menu \.gg-menu-bt-battery\{[^}]*font-variant-numeric:tabular-nums/);
+        expect(menuStyles).toMatch(/\.gg-menu \.gg-menu-bt-searching\{[^}]*margin-left/);
+        expect(menuStyles).toMatch(/\.gg-menu \.gg-menu-bt-pill\{[^}]*border-radius/);
+    });
+});

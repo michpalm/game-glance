@@ -10,7 +10,7 @@ import { baseCanvas } from './scale';
 
 export type PageLook = 'spotlight' | 'clean';
 export interface Box { x: number; y: number; w: number; h: number }
-export type StatKey = 'size' | 'played' | 'achievements' | 'protondb' | 'hltb';
+export type StatKey = 'size' | 'played' | 'achievements' | 'protondb' | 'hltb' | 'metacritic';
 /** One of the page's stat columns, in page order; `bar`: the column has a progress bar under its value (Clean). */
 export interface PageStat { key: StatKey; label: string; value: string; bar?: boolean }
 export interface PageTargets {

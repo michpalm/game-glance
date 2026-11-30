@@ -1,3 +1,4 @@
+import { METACRITIC_COLOURS } from '../logic/metacritic';
 import { HOME_BUTTON_GLASS } from '../styles/homeGlass';
 import { logoShadow } from '../styles/logoShadow';
 import { SCALE_UNIT_CSS } from '../styles/screenScale';
@@ -377,6 +378,9 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // A value's mark (the ProtonDB chip: ProtonDB's logo in the rating's own colour), before the words.
         rule('.gh-chip-mark', 'display: inline-flex; vertical-align: -0.1em; margin-right: 6px; font-size: 17px; line-height: 1'),
         ...PROTON_TIERS.map((tier) => rule(`.gh-chip[data-tone="${tier}"] .gh-chip-mark`, `color: ${PROTON_COLOURS[tier]}`)),
+        // Metacritic's chip (mock-up C): a small square in its band's colour, then the score and a quiet "/100".
+        ...(Object.keys(METACRITIC_COLOURS) as (keyof typeof METACRITIC_COLOURS)[]).map((tone) => rule(`.gh-chip[data-tone="${tone}"] .gh-chip-mark`, `color: ${METACRITIC_COLOURS[tone]}`)),
+        rule('.gh-chip-of', 'margin-left: 2px; font-size: 14px; font-weight: 600; opacity: .55'),
         rule('.gh-chip-fill', `height: 100%; background: var(--glance-accent); transition: width ${ACCENT_MS}ms`),
 
         // Store pill (icon + name) at the right edge, centred on the action row: the game page's pill (styles/sourcePill.ts).
@@ -862,7 +866,7 @@ export function openingRules(): string[] {
         ['title', '.gh-title-slot'],
         ['eyebrow', '.gh-eyebrow'],
         ['play', `.gh-btn[data-action="play"] .gh-btn-label`],
-        ...(['size', 'played', 'achievements', 'protondb', 'hltb'] as const).flatMap((k): Array<[string, string]> => [
+        ...(['size', 'played', 'achievements', 'protondb', 'hltb', 'metacritic'] as const).flatMap((k): Array<[string, string]> => [
             [`label-${k}`, `.gh-chip[data-chip="${k}"] .gh-chip-label`],
             [`value-${k}`, `.gh-chip[data-chip="${k}"] .gh-chip-value`],
         ]),

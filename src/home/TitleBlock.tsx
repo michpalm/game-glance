@@ -1,6 +1,6 @@
 import { GameTitle } from '../components/GameTitle';
 import type { Chip } from './chips';
-import { ProtonMark } from './ProtonMark';
+import { ValueMark, ValueSuffix } from './ProtonMark';
 
 function ChipView({ chip }: { chip: Chip }) {
     const progress = chip.progress;
@@ -9,8 +9,9 @@ function ChipView({ chip }: { chip: Chip }) {
             <div className="gh-chip-label">{chip.label}</div>
             {/* data-text: the open transition can draw an accent copy of the words over them (homeCss.openingRules) */}
             <div className="gh-chip-value" data-text={chip.value}>
-                {chip.tone && <span className="gh-chip-mark" aria-hidden="true"><ProtonMark /></span>}
+                {chip.tone && <span className="gh-chip-mark" aria-hidden="true"><ValueMark tone={chip.tone} /></span>}
                 {chip.value}
+                <ValueSuffix prefix="gh-chip" suffix={chip.suffix} />
             </div>
             {progress !== undefined && Number.isFinite(progress) && (
                 <div className="gh-chip-bar">

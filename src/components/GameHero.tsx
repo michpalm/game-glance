@@ -44,7 +44,7 @@ import { useOpenArrival } from '../hooks/useOpenArrival';
 import { openPending } from '../data/openIntent';
 import { knownDescription, peekHltb, rememberDescription, rememberHltb } from '../home/warmup';
 import { accentMemo, knownAccent } from '../home/accentMemo';
-import { accentCss, arrivingCss, cleanCss, downloadCss, installSizeCss, launchArtHost, launchCss, launchSelectors, pageHeroImage, ringCss, themeCss, unifideckCss } from '../styles/theme';
+import { accentCss, arrivingCss, cleanCss, downloadCss, fillMissingThemeClasses, fillMissingTransition, installSizeCss, launchArtHost, launchCss, launchSelectors, pageHeroImage, ringCss, themeCss, unifideckCss } from '../styles/theme';
 import { EXPANDED_MASK, HeroFit, STANDARD_HERO_ASPECT, fitMask, overFill, windowAspect } from '../home/heroFit';
 import { installMouseMode } from '../home/mouseMode';
 import { installCalmFilter } from '../styles/tokens';
@@ -68,6 +68,7 @@ import { featuredPress, openGameInfoTab } from './cardActions';
 /** A canvas length in the restyled page's scale unit (themeCss: --gg-d). */
 const pageUnit = (n: number) => `calc(${n} * var(--gg-d))`;
 import { tr } from '../i18n/steamText';
+import { libraryMetacriticScores } from '../logic/metacritic';
 
 interface Props {
     overview: unknown;
@@ -250,6 +251,15 @@ function Hero({ overview, details, restyle, clean }: Props & { restyle: boolean;
     const heroRef = useRef<HTMLDivElement>(null);
     const [pageDoc, setPageDoc] = useState<Document | null>(null);
     useEffect(() => setPageDoc(heroRef.current?.ownerDocument ?? null), [game.appId]);
+    // Steam's beta names no list for its page backdrop: once the page is up, it is found there and the theme redrawn (spec
+    // 2026-11-24-steam-beta-compat). Never on stable.
+    const [, setThemeFilled] = useState(0);
+    useEffect(() => {
+        const filled = pageDoc ? fillMissingThemeClasses(pageDoc) : false;
+        // Its page fade too, so the way back to Home is not a fade to black (fillMissingTransition).
+        const named = fillMissingTransition(heroRef.current);
+        if (filled || named) setThemeFilled(n => n + 1);
+    }, [pageDoc]);
     // Hover looks follow a mouse (home/mouseMode), here as on Home.
     useEffect(() => (pageDoc ? installMouseMode(pageDoc) : undefined), [pageDoc]);
     // The frost's calm filter (VDL Section 7); nothing while CALM_IN_CSS is off.
@@ -373,6 +383,7 @@ function Hero({ overview, details, restyle, clean }: Props & { restyle: boolean;
                             achievements={knownAchievementFacts(game.appId, pageAchievementFacts(details, game.isShortcut))}
                             playTime={playFactsOf(game.appId, overview, { minutes: game.playedMinutes, lastPlayed: lastPlayedSeconds(overview, launcher?.lastPlayed ?? null) }, game.isShortcut)}
                             compat={steamCompatOf(overview, details, game.isShortcut)}
+                            metacritic={featured === 'metacritic' ? { score: game.metacritic ?? null, library: libraryMetacriticScores((globalThis as { collectionStore?: unknown }).collectionStore) } : undefined}
                             now={now}
                         />
                     </CardsRow>

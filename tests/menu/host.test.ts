@@ -1,5 +1,5 @@
 import { parseHTML } from 'linkedom';
-import { createElement, type ReactElement } from 'react';
+import { Suspense, createElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { createNativeHost, renderMenuSlot, wrapMenuPortals, installMenuPortalHook, preStretchMenuViewport, stretchMenuViewport, holdPageStatus, pageFooterHoldEnabled, hideNativeMenuChrome, type HostSnapshot } from '../../src/menu/host';
 const css = vi.hoisted(() => ({ Container: 'nativeContainer', ViewPlaceholder: 'nativePlaceholder', Fullscreen: 'nativeFull', BackgroundGlass: 'nativeBackdrop', Visible: 'nativeVisible', DrawBackground: 'nativeDraw', Blur: 'nativeBlur' }));
@@ -97,6 +97,21 @@ describe('mounted Steam portal interception', () => {
         expect((result[0] as ReactElement).type).not.toBe(Native);
         expect(result.slice(1)).toEqual([target, 'stable-key']); expect(wrap).toHaveBeenCalledTimes(1);
         stop(); expect(api.createPortal).toBe(original); expect((mountedCaller()[0] as ReactElement).type).toBe(Native);
+    });
+    it('Steam beta: wraps the menu inside the Suspense its portal helper adds, keeping the Suspense', () => {
+        function Native() { return createElement('div', { navID: 'MainNavMenuContainer' }); }
+        const popup = { name: 'MainMenu_uid2' }, target = { ownerDocument: { defaultView: popup } };
+        const api = { createPortal: vi.fn((...args: unknown[]) => args) }, wrap = vi.fn(() => () => null);
+        const stop = installMenuPortalHook(api, wrap);
+        const suspense = createElement(Suspense, { fallback: null }, createElement(Native, { popup, open: true } as never));
+        const [out, outTarget] = api.createPortal(suspense, target) as [ReactElement<{ children: ReactElement; fallback: unknown }>, unknown];
+        expect(out.type).toBe(Suspense); expect(out.props.fallback).toBeNull(); expect(outTarget).toBe(target);
+        expect(out.props.children.type).not.toBe(Native); expect(wrap).toHaveBeenCalledTimes(1);
+        const other = createElement(Suspense, { fallback: null }, createElement('div'));
+        expect(api.createPortal(other, target)[0]).toBe(other);
+        const wrongWindow = createElement(Suspense, { fallback: null }, createElement(Native, { popup: { name: 'QuickAccess_uid2' }, open: true } as never));
+        expect(api.createPortal(wrongWindow, target)[0]).toBe(wrongWindow);
+        expect(wrap).toHaveBeenCalledTimes(1); stop();
     });
     it('passes unrelated or mismatched-window portals through unchanged', () => {
         function Native() { return createElement('div', { navID: 'MainNavMenuContainer' }); }

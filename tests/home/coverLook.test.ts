@@ -44,20 +44,28 @@ describe('square art', () => {
     it('shows custom square art whole, else crops the wide art, else the tall cover', async () => {
         const { squareCover } = await import('../../src/home/coverLook');
         const landscape = ['/h.jpg'], portrait = ['/p.jpg'];
-        expect(squareCover({ custom: { url: '/c.png', natural: { width: 1024, height: 1024 } }, landscape, portrait })).toEqual({ url: '/c.png', fit: 'whole' });
-        expect(squareCover({ custom: { url: '/c.png', natural: { width: 600, height: 900 } }, landscape, portrait })).toEqual({ url: '/h.jpg', fit: 'crop' });
+        expect(squareCover({ custom: { url: '/c.png', natural: { width: 1024, height: 1024 } }, landscape, portrait })).toEqual({ urls: ['/c.png'], fit: 'whole' });
+        expect(squareCover({ custom: { url: '/c.png', natural: { width: 600, height: 900 } }, landscape, portrait })).toEqual({ urls: ['/h.jpg', '/p.jpg'], fit: 'crop' });
         // RF2: a custom cover not loaded yet, or that failed, never blocks the cover
-        expect(squareCover({ custom: { url: '/c.png', natural: null }, landscape, portrait })).toEqual({ url: '/h.jpg', fit: 'crop' });
+        expect(squareCover({ custom: { url: '/c.png', natural: null }, landscape, portrait })).toEqual({ urls: ['/h.jpg', '/p.jpg'], fit: 'crop' });
         // RF1: no wide art at all still gives a square
-        expect(squareCover({ custom: null, landscape: [], portrait })).toEqual({ url: '/p.jpg', fit: 'crop' });
+        expect(squareCover({ custom: null, landscape: [], portrait })).toEqual({ urls: ['/p.jpg'], fit: 'crop' });
         expect(squareCover({ custom: null, landscape: [], portrait: [] })).toBeNull();
     });
-    it('remembers whether a game\'s custom cover is square, per art version', async () => {
+    it('keeps every fallback for a crop (Steam lists files that may not exist), without repeats', async () => {
+        const { squareCover } = await import('../../src/home/coverLook');
+        expect(squareCover({ custom: null, landscape: ['/c.jpg', '/c.png', '/h.jpg'], portrait: ['/cp.jpg', '/h.jpg', '/lib.jpg'] }))
+            .toEqual({ urls: ['/c.jpg', '/c.png', '/h.jpg', '/cp.jpg', '/lib.jpg'], fit: 'crop' });
+    });
+    it('remembers which custom cover file is square (or that none is), per art version', async () => {
         const { knownSquare, rememberSquare } = await import('../../src/home/coverLook');
         expect(knownSquare(7, 1)).toBeUndefined();
-        rememberSquare(7, 1, true);
-        expect(knownSquare(7, 1)).toBe(true);
+        // the file that loaded is kept: Steam lists p.jpg and p.png, only one exists (a remount must not pick the missing one)
+        rememberSquare(7, 1, '/customimages/7p.png');
+        expect(knownSquare(7, 1)).toBe('/customimages/7p.png');
         expect(knownSquare(7, 2)).toBeUndefined();
+        rememberSquare(8, 1, null);
+        expect(knownSquare(8, 1)).toBeNull();
     });
     it('sizes the cover layer square and centres it while Home shows square covers', async () => {
         const { homeCss } = await import('../../src/home/homeCss');

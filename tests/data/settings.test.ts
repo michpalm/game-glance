@@ -9,7 +9,7 @@ describe('settings', () => {
         const kv = memoryKv();
         const store = createSettingsStore(kv);
         await store.load();
-        expect(store.get()).toEqual({ enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu' });
+        expect(store.get()).toEqual({ enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, downloadsPage: true, storagePage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu', libraryStats: ['achievements', 'hltb', 'played', 'lastPlayed', 'disk', 'metacritic'], libraryCollections: true });
         const listener = vi.fn();
         store.subscribe(listener);
         await store.setEnabled(false);
@@ -24,7 +24,7 @@ describe('settings', () => {
         await kv.set('settings', 'nonsense');
         const store = createSettingsStore(kv);
         await store.load();
-        expect(store.get()).toEqual({ enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu' });
+        expect(store.get()).toEqual({ enabled: true, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, downloadsPage: true, storagePage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu', libraryStats: ['achievements', 'hltb', 'played', 'lastPlayed', 'disk', 'metacritic'], libraryCollections: true });
     });
 });
 
@@ -36,16 +36,16 @@ describe('settings: automatic pre-load', () => {
         await store.setAutoPreload(false);
         const reloaded = createSettingsStore(kv);
         await reloaded.load();
-        expect(reloaded.get()).toEqual({ enabled: true, autoPreload: false, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu' });
+        expect(reloaded.get()).toEqual({ enabled: true, autoPreload: false, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, downloadsPage: true, storagePage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu', libraryStats: ['achievements', 'hltb', 'played', 'lastPlayed', 'disk', 'metacritic'], libraryCollections: true });
     });
     it('keeps the other setting when one changes, including settings saved before this option existed', async () => {
         const kv = memoryKv();
         await kv.set('settings', { enabled: false });
         const store = createSettingsStore(kv);
         await store.load();
-        expect(store.get()).toEqual({ enabled: false, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu' });
+        expect(store.get()).toEqual({ enabled: false, autoPreload: true, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, downloadsPage: true, storagePage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu', libraryStats: ['achievements', 'hltb', 'played', 'lastPlayed', 'disk', 'metacritic'], libraryCollections: true });
         await store.setAutoPreload(false);
-        expect(store.get()).toEqual({ enabled: false, autoPreload: false, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu' });
+        expect(store.get()).toEqual({ enabled: false, autoPreload: false, spotlightHome: false, wishlistDeals: false, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, downloadsPage: true, storagePage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu', libraryStats: ['achievements', 'hltb', 'played', 'lastPlayed', 'disk', 'metacritic'], libraryCollections: true });
     });
 });
 
@@ -81,7 +81,7 @@ describe('settings: the removed Home switches', () => {
         await kv.set('settings', { enabled: true, autoPreload: true, spotlightHome: true, wishlistDeals: true, homeFeed: false, cleanHome: true });
         const store = createSettingsStore(kv);
         await store.load();
-        expect(store.get()).toEqual({ enabled: true, autoPreload: true, spotlightHome: true, wishlistDeals: true, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu' });
+        expect(store.get()).toEqual({ enabled: true, autoPreload: true, spotlightHome: true, wishlistDeals: true, cleanPage: false, homeStatusBar: true, homeExpandedControls: false, chromeEveryPage: false, libraryPage: false, mediaPage: true, downloadsPage: true, storagePage: true, settingsPage: true, statusAvatar: false, profileStyle: 'dot', gameLogo: false, titleSize: 'large', accentMode: 'adaptive', accentColor: '#5fd1ae', storePill: true, familyPill: true, playerCountPill: true, homeRow: 'recent', homeRowSort: 'lastPlayed', homeRowStyle: 'steam', homeGrayUninstalled: true, heroFit: 'fill', pageShading: 'bottom', feedTabs: { news: true, friends: true, recommended: true }, infoSlots: DEFAULT_SLOTS, screensaver: SCREENSAVER_DEFAULTS, achievementPins: {}, recommendedRow: 'playNext', coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu', libraryStats: ['achievements', 'hltb', 'played', 'lastPlayed', 'disk', 'metacritic'], libraryCollections: true });
     });
 });
 
@@ -160,7 +160,7 @@ describe('settings: Games row', () => {
         expect(store.get()).toMatchObject({ coverShape: 'square', coverCorners: 'half', hltbTier: 'completionist', homeBack: 'rowStart' });
         await kv.set('settings', {});
         await store.load();
-        expect(store.get()).toMatchObject({ coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu' });
+        expect(store.get()).toMatchObject({ coverShape: 'portrait', coverCorners: 'round', hltbTier: 'main', homeBack: 'menu', libraryStats: ['achievements', 'hltb', 'played', 'lastPlayed', 'disk', 'metacritic'], libraryCollections: true });
         let emitted = 0;
         store.subscribe(() => { emitted++; });
         await store.setHltbTier('mainExtras');
@@ -517,25 +517,30 @@ describe('settings: pinned achievements (2026-11-18)', () => {
         await store.load();
         expect(store.get().achievementPins).toEqual({});
     });
-    it('keeps the Library page off while it is in progress (4.0.0-rc.4)', async () => {
+    it('turns the Library page on and off again (off by default; locked off in rc.4)', async () => {
         const kv = memoryKv();
         await kv.set('settings', { libraryPage: true, future: 'retained' });
         const store = createSettingsStore(kv);
         await store.load();
-        expect(store.get().libraryPage).toBe(false);
-        await store.setLibraryPage(true);
+        expect(store.get().libraryPage).toBe(true);
+        await store.setLibraryPage(false);
         expect(store.get().libraryPage).toBe(false);
         expect(await kv.get('settings')).toMatchObject({ libraryPage: false, future: 'retained' });
+        await store.setLibraryPage(true);
+        expect(store.get().libraryPage).toBe(true);
     });
-    it('keeps Game Glance Media always on (4.0.0-rc.4)', async () => {
+    it('a Media "off" saved before rc.5 (when the switch did nothing) is ignored; one chosen now is kept', async () => {
         const kv = memoryKv();
         await kv.set('settings', { mediaPage: false, future: 'retained' });
         const store = createSettingsStore(kv);
         await store.load();
         expect(store.get().mediaPage).toBe(true);
         await store.setMediaPage(false);
-        expect(store.get().mediaPage).toBe(true);
-        expect(await kv.get('settings')).toMatchObject({ mediaPage: true, future: 'retained' });
+        expect(store.get().mediaPage).toBe(false);
+        expect(await kv.get('settings')).toMatchObject({ mediaPage: false, mediaPageChosen: true, future: 'retained' });
+        const again = createSettingsStore(kv);
+        await again.load();
+        expect(again.get().mediaPage).toBe(false);
     });
     it('keeps the Settings page setting, on by default', async () => {
         const kv = memoryKv();
@@ -548,5 +553,32 @@ describe('settings: pinned achievements (2026-11-18)', () => {
         const next = createSettingsStore(kv);
         await next.load();
         expect(next.get().settingsPage).toBe(false);
+    });
+    it('remembers the Library page\'s stats (up to six, fixed order) and its collections switch (Michael, 2026-11-27)', async () => {
+        const kv = memoryKv();
+        const store = createSettingsStore(kv);
+        await store.load();
+        await store.setLibraryStats(['protondb', 'played', 'nope' as never]);
+        await store.setLibraryCollections(false);
+        expect(store.get().libraryStats).toEqual(['played', 'protondb']);
+        expect(await kv.get('settings')).toMatchObject({ libraryStats: ['played', 'protondb'], libraryCollections: false });
+        const reloaded = createSettingsStore(kv);
+        await reloaded.load();
+        expect([reloaded.get().libraryStats, reloaded.get().libraryCollections]).toEqual([['played', 'protondb'], false]);
+    });
+});
+
+
+describe('the page switches (Michael, 2026-11-29: users choose which parts of Steam Game Glance replaces)', () => {
+    it('Media, Downloads and Storage are on by default and can be turned off and on again', async () => {
+        const kv = memoryKv();
+        const store = createSettingsStore(kv);
+        await store.load();
+        expect([store.get().mediaPage, store.get().downloadsPage, store.get().storagePage]).toEqual([true, true, true]);
+        await store.setMediaPage(false); await store.setDownloadsPage(false); await store.setStoragePage(false);
+        expect(await kv.get('settings')).toMatchObject({ mediaPage: false, downloadsPage: false, storagePage: false });
+        const again = createSettingsStore(kv);
+        await again.load();
+        expect([again.get().mediaPage, again.get().downloadsPage, again.get().storagePage]).toEqual([false, false, false]);
     });
 });

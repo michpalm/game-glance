@@ -1,3 +1,4 @@
+import { libraryMetacriticScores } from '../logic/metacritic';
 import { fetchNoCors } from '@decky/api';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LOG_PREFIX } from '../constants';
@@ -65,6 +66,8 @@ export interface FeaturedFacts {
     achievements: AchievementFacts | undefined;
     playTime: PlayFacts;
     compat: SteamCompat;
+    /** Metacritic's card (F3), only while it is featured: the game's Steam score and every scored library game's. */
+    metacritic?: { score: number | null; library: number[] };
 }
 
 export interface HomeData {
@@ -798,6 +801,7 @@ export function useHomeData(focusIndex = 0): HomeData {
             hltbTier,
             addedAt: isNew ? focused.addedAt : undefined,
             protonTier: proton?.status === 'found' ? proton.tier : null,
+            metacritic: info?.metacritic ?? null,
             slots: infoSlots,
         }, nowSeconds, locale), []);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -810,6 +814,7 @@ export function useHomeData(focusIndex = 0): HomeData {
             playTime: playFactsOf(focused.appId, overview(focused.appId), { minutes: playedMinutes, lastPlayed: mergePlaytime({ minutes: 0, lastPlayed: focused.lastPlayed }, launcher).lastPlayed }, info.isShortcut),
             // The app details only when ProtonDB is featured (its caption names Steam's compatibility tool).
             compat: steamCompatOf(overview(focused.appId), infoSlots.featured === 'protondb' ? steam.appDetailsStore?.GetAppDetails?.(focused.appId) : undefined, info.isShortcut),
+            ...(infoSlots.featured === 'metacritic' ? { metacritic: { score: info.metacritic ?? null, library: libraryMetacriticScores((globalThis as { collectionStore?: unknown }).collectionStore) } } : {}),
         }), null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [focused, info, proton, playedMinutes, launcher, detailsVersion, infoSlots]);

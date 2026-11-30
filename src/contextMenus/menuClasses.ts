@@ -1,4 +1,4 @@
-import { findClassModule } from '@decky/ui';
+import { findSteamClassModule as findClassModule } from '../steam/lookup';
 import { memoLookup } from '../home/moduleLookup';
 
 /** The hashed classes of Steam's gamepad context menu that the restyle uses (probed on the Ally, 2026-11-12). */

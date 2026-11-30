@@ -1,4 +1,5 @@
-import { findModule } from '@decky/ui';
+import { findSteamExport, findSteamModule, findSteamModuleExportsOnly as findModule, lookupPath } from '../steam/lookup';
+import { betaCloudDialogs, betaLogin } from '../steam/betaLookups';
 import { memoLookup } from './moduleLookup';
 import type { ComponentType } from 'react';
 import { LOG_PREFIX } from '../constants';
@@ -44,16 +45,18 @@ export function cloudDialog(action: CloudAction, appId: number, api: () => Cloud
 }
 
 /** Steam's CloudSync icon component, or null (a miss is retried at most once a minute). */
-export const steamCloudIcon = memoLookup<ComponentType<Record<string, unknown>>>('cloud icon', () => findModule((m: any) => m && typeof m.CloudSync === 'function')?.CloudSync ?? null);
+export const steamCloudIcon = memoLookup<ComponentType<Record<string, unknown>>>('cloud icon', () => findSteamModule((m: any) => m && typeof m.CloudSync === 'function')?.CloudSync ?? null);
 
 const steamDialogs = memoLookup<{ conflict: DialogFn; retry: DialogFn }>('cloud dialogs', () => {
     const m = findModule((x: any) => x && typeof x.TE === 'function' && typeof x.zI === 'function' && typeof x.aj === 'function');
-    return m ? { conflict: m.TE as DialogFn, retry: m.zI as DialogFn } : null;
+    if (m) return { conflict: m.TE as DialogFn, retry: m.zI as DialogFn };
+    return lookupPath() === 'scopes' ? betaCloudDialogs(findSteamExport) as { conflict: DialogFn; retry: DialogFn } | null : null;
 });
 
 const steamLogin = memoLookup<() => { BIsOfflineMode?(): boolean }>('login state', () => {
     const m = findModule((x: any) => x && typeof x.qw === 'function' && typeof x.qw()?.BIsOfflineMode === 'function');
-    return m ? (m.qw as () => { BIsOfflineMode?(): boolean }) : null;
+    if (m) return m.qw as () => { BIsOfflineMode?(): boolean };
+    return lookupPath() === 'scopes' ? betaLogin(globalThis as { App?: unknown }) : null;
 });
 
 function offlineMode(): boolean {

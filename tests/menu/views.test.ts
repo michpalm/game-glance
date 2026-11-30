@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryView, parseInfoView, GAME_GLANCE_VIEW, HOME_ROW_VIEW, pluginFocusKey, returnFocusKey, VERSIONS_VIEW } from '../../src/menu/views';
+import { bluetoothDeviceView, BLUETOOTH_PAIR_VIEW, BLUETOOTH_ROW, BLUETOOTH_VIEW, categoryView, parseBluetoothDeviceView, parseInfoView, GAME_GLANCE_VIEW, HOME_ROW_VIEW, pluginFocusKey, returnFocusKey, VERSIONS_VIEW } from '../../src/menu/views';
 import { defaultMenuState, reduceMenu, type MenuState } from '../../src/menu/model';
 
 function openOn(section: 'plugins' | 'navigate'): MenuState {
@@ -19,6 +19,7 @@ describe('menu views for the Plugins section', () => {
     it('returns focus to the row, card or plugin that opened a view', () => {
         expect(returnFocusKey('game-glance')).toBe('navigate:game-glance');
         expect(returnFocusKey('in-game:achievements-page')).toBe('in-game:achievements');
+        expect(returnFocusKey('in-game:controller-page')).toBe('in-game:controller');
         expect(returnFocusKey('gg:home')).toBe('gg:card:home');
         expect(returnFocusKey('gg:game-page')).toBe('gg:card:game-page');
         expect(returnFocusKey('gg:home:row')).toBe('gg:home:games');
@@ -92,3 +93,14 @@ it('names a game\'s Achievements page by its app id, and reads it back', async (
     expect(parseAchievementsView('achievements:292030')).toBe(292030);
     for (const bad of ['achievements:', 'achievements:0', 'achievements:-3', 'achievements:1.5', 'gg:home', undefined]) expect(parseAchievementsView(bad)).toBeNull();
 });
+
+describe('Bluetooth views (2026-11-27)', () => {
+    it('name the list, a device page and the pairing page; B returns to the row that opened them', () => {
+        expect(parseBluetoothDeviceView(bluetoothDeviceView(12))).toBe(12);
+        expect(parseBluetoothDeviceView('quick:bluetooth-device:x')).toBeNull();
+        expect(returnFocusKey(BLUETOOTH_VIEW)).toBe(BLUETOOTH_ROW);
+        expect(returnFocusKey(bluetoothDeviceView(12))).toBe('bluetooth:12');
+        expect(returnFocusKey(BLUETOOTH_PAIR_VIEW)).toBe('bluetooth:pair-new');
+    });
+});
+

@@ -1603,3 +1603,23 @@ describe('calendar day columns', () => {
         expect(css).toMatch(/\.gh-cal-day \.gh-card\s*\{[^}]*top:\s*var\(--gh-card-top, 0px\)/);
     });
 });
+
+describe('Metacritic chip (mock-up C)', () => {
+    const css = homeCss();
+    const all = rules(css);
+    it("the chip's square wears Metacritic's band colour", () => {
+        for (const [tone, colour] of Object.entries({ 'mc-good': '#66cc33', 'mc-mixed': '#ffcc33', 'mc-bad': '#ff4b3e' })) {
+            const mark = all.find(([sel]) => sel.some((s) => s.endsWith(`.gh-chip[data-tone="${tone}"] .gh-chip-mark`)));
+            expect(mark?.[1], tone).toContain(`color: ${colour}`);
+        }
+    });
+    it('the /100 is quiet: smaller and dimmed after the score', () => {
+        const of = ruleFor(css, '.gh-chip-of');
+        expect(of).toContain('opacity: .55');
+        expect(of).toContain('font-size: 14px');
+    });
+    it('fades with the other chips while opening (its label and value are twins)', () => {
+        expect(css).toContain('.gh-chip[data-chip="metacritic"] .gh-chip-label');
+    });
+});
+

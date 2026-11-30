@@ -67,3 +67,29 @@ it('uses the lookup whose entry for that type has a link, when several tables sh
     expect(actions.link(12, {})).toBe('https://store.steampowered.com/account/');
     expect(actions.link(13, {})).toBeNull();
 });
+
+describe('on Steam\'s beta (no webpack modules; the store and link tables live in module scopes)', () => {
+    const store = () => ({ MarkAllItemsRead: vi.fn(), MarkAllItemsViewed: vi.fn(), MarkItemRead: vi.fn() });
+    const links: Record<number, unknown> = { 3: { displayNameLoc: '#Friend', link: (body: { id: string }) => `steam://friend/${body.id}` } };
+    // eslint-disable-next-line @typescript-eslint/no-implied-eval
+    const lookup = new Function('T', 'return function POi(e){if(e!==void 0)return T[e]}')(links) as (type: number) => unknown;
+    const none = () => new Map<string, unknown>().entries();
+
+    it('marks read through the scope-found store when no module has it', () => {
+        const s = store();
+        const actions = createNotificationActions({ modules: none, source: () => undefined, vars: f => [{ other: 1 }, s].filter(v => f(v)) });
+        actions.markRead(7);
+        expect(s.MarkItemRead).toHaveBeenCalledWith(7);
+    });
+
+    it('builds links through the scope-found lookup', () => {
+        const actions = createNotificationActions({ modules: none, source: () => undefined, vars: f => [() => 1, lookup].filter(v => f(v)) });
+        expect(actions.link(3, { id: '42' } as never)).toBe('steam://friend/42');
+    });
+
+    it('without vars (stable) nothing changes: no store, no link', () => {
+        const actions = createNotificationActions({ modules: none, source: () => undefined });
+        expect(actions.link(3, { id: '42' } as never)).toBeNull();
+        expect(() => actions.markRead(1)).not.toThrow();
+    });
+});

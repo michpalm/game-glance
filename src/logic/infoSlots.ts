@@ -5,9 +5,9 @@
  * pill). Pure.
  */
 
-export type StatId = 'played' | 'achievements' | 'protondb' | 'hltb';
+export type StatId = 'played' | 'achievements' | 'protondb' | 'hltb' | 'metacritic';
 
-/** Every stat can be featured. */
+/** Every stat can be featured (Metacritic's card: its place in your library). */
 export type FeaturedId = StatId;
 
 export type SlotIndex = 0 | 1 | 2 | 'featured';
@@ -21,10 +21,10 @@ export interface GameInfoSlots {
 export const SLOT_INDEXES: readonly SlotIndex[] = [0, 1, 2, 'featured'];
 
 /** The stats in their settings order. */
-export const STAT_IDS: readonly StatId[] = ['played', 'achievements', 'protondb', 'hltb'];
+export const STAT_IDS: readonly StatId[] = ['played', 'achievements', 'protondb', 'hltb', 'metacritic'];
 
 /** The stats in the featured slot's picker order. */
-export const FEATURED_IDS: readonly FeaturedId[] = ['hltb', 'protondb', 'achievements', 'played'];
+export const FEATURED_IDS: readonly FeaturedId[] = ['hltb', 'protondb', 'metacritic', 'achievements', 'played'];
 
 /** ProtonDB stays off by default (it sends the game's app id to ProtonDB), so the third stat slot starts empty. */
 export const DEFAULT_SLOTS: GameInfoSlots = { stats: ['played', 'achievements', null], featured: 'hltb' };
@@ -34,6 +34,7 @@ export const STAT_LABELS: Record<StatId, string> = {
     achievements: 'Achievements',
     protondb: 'ProtonDB',
     hltb: 'HowLongToBeat',
+    metacritic: 'Metacritic',
 };
 
 const isStat = (value: unknown): value is StatId => STAT_IDS.includes(value as StatId);

@@ -15,3 +15,13 @@ describe('pageKitStyles', () => {
     });
     it('uses the page units', () => expect(pageKitStyles).toContain('--gg-d:calc(100vw / 1920)'));
 });
+
+describe('the tabs\' ends (Michael, PS5 2026-11-27: the last label ran into R1)', () => {
+    it('leave as much room before R1 as after L1, and fade the cut labels out', async () => {
+        const { pageKitStyles } = await import('../../src/pageKit/pageKitStyles');
+        expect(pageKitStyles).toMatch(/\.gg-pk-tabs\{[^}]*gap:calc\(var\(--gg-d,1px\) \* 18\)/);
+        expect(pageKitStyles).toMatch(/\.gg-pk-tabs-list\[data-more-right\]\{[^}]*mask-image:linear-gradient\(to right,#000 calc\(100% - calc\(var\(--gg-d,1px\) \* 64\)\),transparent\)/);
+        expect(pageKitStyles).toMatch(/\.gg-pk-tabs-list\[data-more-left\]\[data-more-right\]\{[^}]*mask-image:linear-gradient\(to right,transparent,#000 calc\(var\(--gg-d,1px\) \* 64\)/);
+    });
+});
+

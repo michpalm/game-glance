@@ -1,4 +1,5 @@
-import { findModule } from '@decky/ui';
+import { findSteamExport, findSteamModuleExportsOnly as findModule, lookupPath } from '../steam/lookup';
+import { betaTrendingStore } from '../steam/betaLookups';
 import { memoLookup } from './moduleLookup';
 import { LOG_PREFIX } from '../constants';
 import { mapSteamTrending, StoreInfo, TrendingCard } from './trending';
@@ -31,7 +32,8 @@ type Globals = {
 
 const storeClass = memoLookup<{ Get?: AnyFn }>('store item cache', () => {
     const m = findModule((x: any) => x && typeof x.A === 'function' && typeof x.A.prototype?.HintLoadStoreApps === 'function' && typeof x.A.Get === 'function');
-    return m ? m.A : null;
+    if (m) return m.A;
+    return lookupPath() === 'scopes' ? betaTrendingStore(findSteamExport) : null;
 });
 
 function storeCache(): StoreCache | null {
