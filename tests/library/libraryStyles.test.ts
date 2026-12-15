@@ -63,3 +63,52 @@ describe('wide logos give way to the stats (Michael, 2026-11-29, option A)', () 
         expect(libraryStyles).toMatch(/\.gg-library-logo\{[^}]*max-width:100%!important/); // over logoStyle's inline max-width:none
     });
 });
+
+describe('library focus (Michael, 2026-12-15, option B on the PS5 TV)', () => {
+    const d = (n: number) => `calc(var(--gg-d,1px) * ${n})`;
+    it('a selected cover glows: a firm white edge and a soft halo on the cover, no ring outside it', () => {
+        const focused = /\.gg-library button\.gg-library-cover\.DialogButton:is\(\.gpfocus,:focus-visible,:focus\)\{([^}]*)\}/.exec(libraryStyles)?.[1] ?? '';
+        expect(focused).toContain('outline:none');
+        // B, toned down, then partly back ("a little bit more glow back", with the 25% dim), the same day.
+        expect(focused).toContain(`box-shadow:0 0 0 ${d(2)} rgba(255,255,255,.85),0 0 ${d(16)} ${d(3)} rgba(255,255,255,.26),0 0 ${d(40)} ${d(6)} rgba(255,255,255,.08)`);
+        expect(focused).toContain('transform:none');
+    });
+    it('a selected column tile gets the white edge inside it', () => {
+        const focused = /\.gg-library button\.gg-library-col\.DialogButton:is\(\.gpfocus,:focus-visible,:focus\)\{([^}]*)\}/.exec(libraryStyles)?.[1] ?? '';
+        expect(focused).toContain(`outline-offset:${d(-2)}`);
+    });
+});
+
+describe('library grid room for the glow (Michael, 2026-12-15: the glow was cut square at the grid edges)', () => {
+    const d = (n: number) => `calc(var(--gg-d,1px) * ${n})`;
+    const clip = /\.gg-library-gridclip\{([^}]*)\}/.exec(libraryStyles)?.[1] ?? '';
+    const grid = /\.gg-library-grid\{([^}]*)\}/.exec(libraryStyles)?.[1] ?? '';
+    it('the grid reaches 56 units further out on every side and pads it back, so covers stay put and their glow is not cut', () => {
+        expect(clip).toContain(`left:calc(${d(90)} - ${d(56)})`);
+        expect(clip).toContain(`right:calc(${d(90)} - ${d(56)})`);
+        expect(clip).toContain(`top:calc(${d(604)} - ${d(56)})`);
+        expect(grid).toContain('inset:0');
+        expect(grid).toContain(`padding:calc(6px + ${d(56)}) calc(6px + ${d(56)}) ${d(120)}`);
+    });
+    it('a wrapper (not the scroller: Chromium ignored a mask on it, PS5) fades the top over that room, and touches pass through it', () => {
+        expect(clip).toContain(`mask-image:linear-gradient(to bottom,transparent 0,#000 ${d(56)})`);
+        expect(clip).toContain('pointer-events:none');
+        expect(grid).not.toContain('mask-image');
+        expect(libraryStyles).toMatch(/\.gg-library-grid>\*\{[^}]*pointer-events:auto/);
+    });
+});
+
+describe('library focus dims the other covers (Michael, 2026-12-15: "dim the rest of the games just a little, maybe 15%")', () => {
+    it('while a cover is selected, every other cover gets a 15% shade on top; none without a selected cover', () => {
+        expect(libraryStyles).toContain('.gg-library button.gg-library-cover.DialogButton::after{content:"";position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 150ms ease}');
+        expect(libraryStyles).toContain('.gg-library-grid:has(.gg-library-cover.gpfocus) .gg-library button.gg-library-cover.DialogButton:not(.gpfocus)::after'.replace('.gg-library-grid:has', '.gg-library .gg-library-grid:has').replace(' .gg-library button', ' button'));
+        expect(libraryStyles).toMatch(/:not\(\.gpfocus\)::after\{opacity:\.35\}/); // 15% was "almost too soft", 25% still a little light
+    });
+});
+
+describe('library art swap speed (Michael, 2026-12-15: "improve the speed at which the background and the artwork changes")', () => {
+    it('the new art fades in fast and from most of the way there, not the base 250 ms from 40%', () => {
+        expect(libraryStyles).toMatch(/\.gg-library-hero\{[^}]*animation:gg-library-in var\(--gg-fast\) ease-out/);
+        expect(libraryStyles).toContain('@keyframes gg-library-in{from{opacity:.7}to{opacity:1}}');
+    });
+});

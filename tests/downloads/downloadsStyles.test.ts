@@ -17,9 +17,10 @@ describe('downloadsStyles', () => {
         expect(rule('button.gg-dl-row.DialogButton{')).toContain(`min-height:${unit(96)}`);
         expect(rule('button.gg-dl-done.DialogButton{min-height')).toContain(`min-height:${unit(72)}`);
     });
-    it('the focused row and card wear the menu\'s ring and strong glass', () => {
+    it('the focused row and card wear a white edge inside them (as the game page cards, Michael 2026-12-15) and strong glass', () => {
         const focused = rule('button.gg-dl-row.DialogButton:is(.gpfocus');
         expect(focused).toContain('outline:2px solid #fff');
+        expect(focused).toContain('outline-offset:-2px');
         expect(focused).toContain('background:var(--gg-glass-strong)');
     });
     it('writes lengths in units, except the ring room and hairlines', () => {

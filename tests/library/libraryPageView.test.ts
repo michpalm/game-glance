@@ -36,6 +36,10 @@ describe('LibraryPageView', () => {
         const tabsAt = out.findIndex(e => e.type === Tabs), gridAt = out.findIndex(e => e.props.className === 'gg-library-grid');
         expect(tabsAt).toBeGreaterThan(-1);
         expect(gridAt).toBeGreaterThan(tabsAt);
+        // The grid sits in its glow wrapper (libraryStyles .gg-library-gridclip).
+        const clipAt = out.findIndex(e => e.props.className === 'gg-library-gridclip');
+        expect(clipAt).toBeGreaterThan(tabsAt);
+        expect(clipAt).toBeLessThan(gridAt);
     });
     it('leaves out the Progress group when nothing is known', () => {
         const out = text(LibraryPageView(props({ glance: { progress: [], facts: [], collections: [] } })));

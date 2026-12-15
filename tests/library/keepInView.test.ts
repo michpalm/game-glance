@@ -44,3 +44,12 @@ describe('the room kept above the footer (PS5 check 2026-11-27: the 10-a-row hig
     });
 });
 
+
+describe('coverTopRoom', () => {
+    it("keeps a focused cover below the grid's glow room, where the grid began before it had one (no row under the tabs, PS5 2026-12-15)", async () => {
+        const { coverTopRoom } = await import('../../src/library/LibraryPage');
+        // The grid's top padding is 6 px + the glow room; the cover stays the ring's 10 px below where the room ends.
+        expect(coverTopRoom(6 + 44)).toBe(54);
+        expect(coverTopRoom(Number.NaN)).toBe(10);
+    });
+});

@@ -16,7 +16,7 @@ import type { CloudState } from './cloud';
 import { opensGameMenu, PREFERRED_CHILD } from './focusZones';
 import { openGameMenu } from './gameMenu';
 import { pressCloud } from './steamCloud';
-import { steamCheckIcon, steamControllerIcon, steamGearIcon, steamStreamMenuClasses } from './steamIcons';
+import { pageControllerGlyph, steamCheckIcon, steamControllerIcon, steamGearIcon, steamStreamMenuClasses } from './steamIcons';
 import { readSteamPill } from './steamPill';
 import { StreamChoice, streamChoices, StreamOverview } from './streaming';
 import { openLibrary, openPage } from './homeNav';
@@ -383,7 +383,7 @@ export function ActionRow({ game, running = false, download = null, preferred, b
                     return true;
                 })}
             >
-                <SteamIcon steam={steamControllerIcon()} fallback={<IoGameControllerOutline />} />
+                <SteamIcon steam={pageControllerGlyph() ?? steamControllerIcon()} fallback={<IoGameControllerOutline />} />
             </ActionButton>
             <ActionButton className="gh-btn-circle" label={tr('manage')} action="menu" setRef={(el) => { gear.current = el; }} onPress={(el) => openMenu(el)}>
                 <SteamIcon steam={steamGearIcon()} fallback={<IoSettingsOutline />} />

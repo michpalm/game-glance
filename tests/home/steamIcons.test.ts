@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDialogCheck, isPageControllerIcon, isStreamMenuClasses } from '../../src/home/steamIcons';
+import { isDialogCheck, isPageControllerIcon, isStreamMenuClasses, PAGE_GLYPH_TYPES, pageControllerType } from '../../src/home/steamIcons';
 
 describe('isPageControllerIcon', () => {
     // The shape of Steam's game-page controller icon (its export name is minified and changes between Steam builds).
@@ -28,5 +28,28 @@ describe('isStreamMenuClasses', () => {
         expect(isStreamMenuClasses({ PlayButtonContainer: 'a', StreamingContextMenuItem: 'b', CheckContainer: 'c', StreamingTargetLabel: 'd' })).toBe(true);
         expect(isStreamMenuClasses({ PlayButtonContainer: 'a', CheckContainer: 'c' })).toBe(false);
         expect(isStreamMenuClasses(null)).toBe(false);
+    });
+});
+
+describe('pageControllerType', () => {
+    // Steam's game page draws the most recently active controller's own glyph for these types (its controller button, read
+    // on the PS5's Steam, 2026-12-15) and the generic Big Picture gamepad for any other; Home's circle follows it.
+    it('the controller types the page draws as themselves: Xbox 360/One/Elite, PS4, PS5 and its Edge', () => {
+        expect([...PAGE_GLYPH_TYPES].sort((a, b) => a - b)).toEqual([31, 32, 34, 45, 46, 48]);
+    });
+    it('the most recently active controller, when the page draws its own glyph (a DualSense on the PS5)', () => {
+        const store = { GetController: (i: number) => (i === 0 ? { eControllerType: 45, eControllerStyle: 1 } : undefined), GetControllers: () => [] };
+        expect(pageControllerType(store, 0)).toEqual({ controllerType: 45, controllerStyle: 1 });
+    });
+    it('the first controller when none was active yet, as the page does', () => {
+        const store = { GetController: () => undefined, GetControllers: () => [{ eControllerType: 34, eControllerStyle: 0 }] };
+        expect(pageControllerType(store, 0)).toEqual({ controllerType: 34, controllerStyle: 0 });
+    });
+    it('null (the generic gamepad) for another type, no controller, or no store', () => {
+        const steamController = { GetController: () => ({ eControllerType: 2, eControllerStyle: 0 }), GetControllers: () => [] };
+        expect(pageControllerType(steamController, 0)).toBeNull();
+        expect(pageControllerType({ GetController: () => undefined, GetControllers: () => [] }, 0)).toBeNull();
+        expect(pageControllerType(null, 0)).toBeNull();
+        expect(pageControllerType({ GetController: () => { throw new Error('gone'); }, GetControllers: () => [] }, 0)).toBeNull();
     });
 });

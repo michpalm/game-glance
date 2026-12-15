@@ -34,7 +34,7 @@ export const socialStyles = keyboardStyles + `
 .gg-social-timeline::before{content:"";margin-top:auto}
 .gg-social-compose{display:flex;gap:12px;align-items:center;flex:none;padding:4px}
 .gg-social-input{flex:1;min-width:0;border-radius:var(--gg-r-card);border:1px solid var(--gg-menu-detail-edge);background:var(--gg-glass);padding:4px 8px;transition:box-shadow var(--gg-base),background var(--gg-base)}
-:where(html:not([data-gg-mouse])) .gg-social-input:is(:focus-within,:has(.gpfocus)){${focusRing('menu')};background:var(--gg-glass-strong)}
+:where(html:not([data-gg-mouse])) .gg-social-input:is(:focus-within,:has(.gpfocus)){${focusRing('edge')};background:var(--gg-glass-strong)}
 .gg-social-input input{font:inherit!important;color:var(--gg-text)!important;background:transparent!important;box-shadow:none!important;border:0!important;width:100%;min-width:0}
 .gg-menu-native-host .gg-menu .gg-social button.gg-social-send.DialogButton{background:var(--gg-accent);color:var(--gg-on-accent);flex:none;min-width:96px}
 .gg-menu .gg-social p{font-size:var(--gg-type-body);margin:0;color:var(--gg-text-dim);text-shadow:var(--gg-text-shadow)}.gg-menu .gg-social p.gg-social-error{font-size:var(--gg-type-body);color:#f6b5b5;flex:none}

@@ -79,6 +79,29 @@ export function keepCoverInView(grid: { scrollTop: number; getBoundingClientRect
     else if (c.bottom > g.bottom - bottomPad) grid.scrollTop += c.bottom - (g.bottom - bottomPad);
 }
 const RING_ROOM = 10;
+/** How long the Library waits after a move before it shows the focused game's art and facts (150 before 2026-12-15: Michael asked for a faster swap). */
+export const LIBRARY_ART_SETTLE_MS = 90;
+/** The games whose logos are looked up when `index` is focused: it, then the next and the previous. Pure. */
+export function logoAhead(games: readonly { appId: number }[], index: number): number[] {
+    const at = (i: number) => games[i]?.appId;
+    return [at(index), at(index + 1), at(index - 1)].filter((id): id is number => typeof id === 'number' && !!games[index]);
+}
+type ImageCtor = new () => { src: string; decoding: string; decode?: () => Promise<void> };
+/** Starts loading and decoding `url` off screen (nothing for no url). `Img`: the Image constructor (a stand-in in tests). */
+export function preloadHero(url: string | undefined, Img: ImageCtor | undefined = (globalThis as { Image?: ImageCtor }).Image): void {
+    if (!url || !Img) return;
+    const img = new Img();
+    img.decoding = 'async';
+    img.src = url;
+    img.decode?.().catch(() => undefined);
+}
+/**
+ * How far below the grid's top a focused cover stays: the ring's room below the glow room (the grid's top padding is 6 px
+ * plus that room, libraryStyles GLOW_ROOM), so no row is kept under the tabs (PS5, 2026-12-15). Pure.
+ */
+export function coverTopRoom(gridPaddingTopPx: number): number {
+    return Number.isFinite(gridPaddingTopPx) ? Math.max(0, gridPaddingTopPx - 6) + RING_ROOM : RING_ROOM;
+}
 /** The grid runs under Steam's footer: a focused cover stays this many page units above the screen's bottom (PS5 check). */
 /** Michael: 120 jumped too far; 52 let the 10-a-row highlight cut into the footer (PS5, 2026-11-27): the bar's ~45 units, the ring and air. */
 export const LIBRARY_FOOTER_ROOM = 76;
@@ -235,7 +258,12 @@ export function LibraryPageView(p: LibraryViewProps) {
         onMenuButton={(evt: { currentTarget?: unknown } | undefined) => p.onGameMenu(game, evt?.currentTarget)} onMenuActionDescription="Game options"
         onFocus={(evt: { currentTarget?: HTMLElement } | undefined) => {
             const el = evt?.currentTarget;
-            if (el) keepCoverInView(el.closest<HTMLElement>('.gg-library-grid'), el, RING_ROOM, footerRoomPx(el.ownerDocument?.defaultView as unknown as Win));
+            if (el) {
+                const gridEl = el.closest<HTMLElement>('.gg-library-grid');
+                const view = el.ownerDocument?.defaultView;
+                const padTop = gridEl && view ? parseFloat(view.getComputedStyle(gridEl).paddingTop) : Number.NaN;
+                keepCoverInView(gridEl, el, coverTopRoom(padTop), footerRoomPx(view as unknown as Win));
+            }
             p.onFocus(index);
         }} aria-label={game.name}>
         {coverArtView(game)}
@@ -265,6 +293,7 @@ export function LibraryPageView(p: LibraryViewProps) {
             <Tabs tabs={p.tabs} active={p.tab} onChange={key => p.onTab(key as TabKey)} />
             {<span className="gg-library-sort"><span className="gg-library-glyph" aria-hidden="true">X</span>{p.sortLabel}</span>}
         </div>
+        <div className="gg-library-gridclip">
         <Area className="gg-library-grid" flow-children="column" style={{ '--gg-cover-w': String(grid.coverW), '--gg-cover-h': String(grid.coverH), '--gg-cover-gap': String(grid.gap) }}>
             {tiles
                 ? <Area className="gg-library-row" flow-children="row">{p.collectionTiles.map(t => <Button key={t.key} className="gg-library-col" data-gg-focus={`library:${t.key}`}
@@ -277,6 +306,7 @@ export function LibraryPageView(p: LibraryViewProps) {
                     {last < lastRow && <div className="gg-library-spacer" style={{ height: `calc(var(--gg-d,1px) * ${(lastRow - last) * rowH})` }} />}
                 </>}
         </Area>
+        </div>
     </PageFrame>;
 }
 
@@ -408,7 +438,15 @@ export function LibraryPage({ bindings, routeTab }: { bindings: LibraryBindings;
     const host = useRef<HTMLDivElement | null>(null);
     const grid = () => host.current?.querySelector<HTMLElement>('.gg-library-grid') ?? null;
 
-    const settledIndex = useSettled(focusIndex, 150);
+    const settledIndex = useSettled(focusIndex, LIBRARY_ART_SETTLE_MS);
+    // The focused game's art starts loading at once, so it is decoded by the time the move settles.
+    const focusedGame = tab === 'collections' ? null : games[focusIndex] ?? null;
+    useEffect(() => {
+        if (!focusedGame) return;
+        preloadHero(heroOf(focusedGame.appId).urls[0]);
+        // Logos are looked up (loaded, cropped, measured) ahead too: with the faster art they came in late (Michael, 2026-12-15).
+        for (const appId of logoAhead(games, focusIndex)) void resolveLogo(appId);
+    }, [focusedGame?.appId]);
     const settled = tab === 'collections' ? null : games[settledIndex] ?? games[0] ?? null;
     const settingsNow = useSettings();
     const proton = useProton(settled ? { appId: settled.appId, name: settled.name, isShortcut: settled.shortcut } : null, libraryProtonWanted(settingsNow.libraryStats), true);

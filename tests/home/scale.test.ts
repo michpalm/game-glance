@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIR_ONLY_MIN_HEIGHT, SIZE_FACTOR, baseCanvas, canvasStyle, defaultGrowth, homeCanvas, sizeFactor } from '../../src/home/scale';
+import { AIR_ONLY_MIN_HEIGHT, SHARP_SNAP, SIZE_FACTOR, baseCanvas, canvasStyle, defaultGrowth, homeCanvas, sizeFactor } from '../../src/home/scale';
 
 describe('baseCanvas (the authored canvas fitted to the window, before the default growth)', () => {
     it('homeCanvas picks 1440x810 for 1920x1080 with scale 4/3', () => {
@@ -65,7 +65,9 @@ describe('homeCanvas: the default growth (#55)', () => {
         expect(c.scale).toBeCloseTo(b.scale * g, 10);
     });
     it('grows the Deck and an ultrawide screen too, keeping their shapes', () => {
-        expect(homeCanvas(1280, 800).logicalHeight).toBeCloseTo(800 / (defaultGrowth(800) * SIZE_FACTOR.handheld), 6);
+        // 1280 x 800 grows to 1.009, within SHARP_SNAP: drawn at exactly 1 on the whole window.
+        expect(homeCanvas(1280, 800)).toEqual({ logicalWidth: 1280, logicalHeight: 800, scale: 1 });
+        expect(homeCanvas(854, 534).logicalHeight).toBeCloseTo(800 / (defaultGrowth(800) * SIZE_FACTOR.handheld), 6);
         const wide = homeCanvas(2560, 1080);
         expect(wide.logicalWidth * wide.scale).toBeCloseTo(2560, 6);
         expect(wide.logicalHeight).toBeCloseTo(810 / (defaultGrowth(810) * SIZE_FACTOR.tv), 6);
@@ -93,7 +95,8 @@ describe('sizeFactor: everything a little smaller, more so on a TV (2026-11-12)'
         for (const [w, h] of [[0, 0], [NaN, NaN], [-5, 10]]) expect(sizeFactor(w, h)).toBe(0.94);
     });
     it('makes the Ally docked about 0.96x the authored size and the handheld about 1.02x', () => {
-        expect(homeCanvas(1500, 844).scale / baseCanvas(1500, 844).scale).toBeCloseTo(0.956, 3);
+        // The docked TV window (1500 x 844) comes out at 0.996 and is drawn at exactly 1 (SHARP_SNAP), about 0.96x.
+        expect(homeCanvas(1500, 844).scale / baseCanvas(1500, 844).scale).toBeCloseTo(0.96, 3);
         expect(homeCanvas(828, 466).scale / baseCanvas(828, 466).scale).toBeCloseTo(1.021, 3);
     });
     it('the scaled canvas still spans the width and fits the height', () => {
@@ -112,5 +115,25 @@ describe('canvasStyle', () => {
     it("hidden until it has a size; then it inherits (an explicit 'visible' showed Home through Steam's hidden exit, as a ghost)", () => {
         expect(canvasStyle({ logicalWidth: 1440, scale: 1 }, 810, false).visibility).toBe('hidden');
         expect(canvasStyle({ logicalWidth: 1440, scale: 1 }, 810, true).visibility).toBeUndefined();
+    });
+});
+
+describe('homeCanvas: drawn at exactly 1 when that close (sharpness on the PS5 TV, 2026-12-15)', () => {
+    it('a 1500 x 844 window (a 16:9 TV at Steam auto scale) is drawn at scale 1, its canvas the window', () => {
+        const c = homeCanvas(1500, 844);
+        expect(c.scale).toBe(1);
+        expect(c.logicalWidth).toBe(1500);
+        expect(c.logicalHeight).toBe(844);
+    });
+    it('snaps only within SHARP_SNAP of 1; the Deck and the 1080p window keep their scale', () => {
+        expect(SHARP_SNAP).toBeGreaterThan(0.004);
+        expect(SHARP_SNAP).toBeLessThanOrEqual(0.015);
+        expect(homeCanvas(854, 534).scale).not.toBe(1);
+        expect(homeCanvas(1920, 1080).scale).toBeGreaterThan(1.2);
+    });
+    it('a snapped canvas still spans the width and fits the height', () => {
+        const c = homeCanvas(1500, 844);
+        expect(c.logicalWidth * c.scale).toBeCloseTo(1500, 6);
+        expect(c.logicalHeight * c.scale).toBeLessThanOrEqual(844 + 1e-6);
     });
 });

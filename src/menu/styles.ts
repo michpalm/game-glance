@@ -17,7 +17,7 @@ export const menuStyles = radialStyles + `
 .gg-menu-caption-actions{display:flex;align-items:center;gap:8px}
 .gg-menu-native-host .gg-menu button.gg-menu-action.DialogButton{width:auto;min-width:0;min-height:44px;padding:12px 16px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--gg-menu-detail-edge);border-radius:var(--gg-r-card);background:var(--gg-glass);color:var(--gg-text);font:inherit;font-weight:var(--gg-weight-body);line-height:1.3;text-transform:none;text-shadow:var(--gg-text-shadow);box-shadow:none;white-space:normal;transition:background var(--gg-base),box-shadow var(--gg-base),transform var(--gg-base),border-color var(--gg-fast)}
 .gg-menu button.gg-menu-action.DialogButton svg{width:20px;height:20px;flex:none}
-:where(html:not([data-gg-mouse])) .gg-menu-native-host .gg-menu button.gg-menu-action.DialogButton:is(.gpfocus,:focus-visible){${focusRing('menu')}}
+:where(html:not([data-gg-mouse])) .gg-menu-native-host .gg-menu button.gg-menu-action.DialogButton:is(.gpfocus,:focus-visible){${focusRing('edge')}}
 :where(html:not([data-gg-mouse])) .gg-menu-native-host .gg-menu button.gg-menu-action.DialogButton:is(.gpfocus,:focus-visible):not([aria-pressed=true]){background:var(--gg-glass-strong)}
 .gg-menu-native-host .gg-menu button.gg-menu-action.DialogButton:is(:disabled,[aria-disabled=true]){${ghost()};transform:none}
 html[data-gg-mouse] .gg-menu button.gg-menu-action.DialogButton:not(:disabled):hover{box-shadow:0 0 0 2px rgba(255,255,255,.45)}
@@ -40,7 +40,7 @@ html[data-gg-mouse] .gg-menu-native-host .gg-menu button.gg-menu-tab.DialogButto
 .gg-menu-picker-anchor,.gg-menu-picker-host{position:relative;min-width:0}
 .gg-menu-heading>.gg-menu-picker-anchor{margin-right:auto}
 .gg-menu .gg-menu-picker{display:flex;align-items:center;gap:8px;min-width:0;box-sizing:border-box;padding:6px 12px;border:1px solid var(--gg-menu-detail-edge);border-radius:12px;background:var(--gg-glass);color:var(--gg-text);font-weight:600;cursor:pointer;transition:background var(--gg-fast),box-shadow var(--gg-fast)}
-:where(html:not([data-gg-mouse])) .gg-menu .gg-menu-picker:is(.gpfocus,:focus-visible){${focusRing('menu')};background:var(--gg-glass-strong)}
+:where(html:not([data-gg-mouse])) .gg-menu .gg-menu-picker:is(.gpfocus,:focus-visible){${focusRing('edge')};background:var(--gg-glass-strong)}
 .gg-menu-picker-label{color:var(--gg-text-dim);text-shadow:var(--gg-text-shadow);font-weight:500;margin-right:auto}
 .gg-menu-picker-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gg-menu-picker-chevron{flex:none;width:.75em;height:.75em;opacity:.8}
@@ -50,7 +50,7 @@ html[data-gg-mouse] .gg-menu-native-host .gg-menu button.gg-menu-tab.DialogButto
 .gg-menu-picker-option{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;color:var(--gg-text);font-weight:600;white-space:normal;cursor:pointer}
 .gg-menu-picker-option[data-selected]{background:rgba(255,255,255,.14)}
 .gg-menu-picker-option[data-selected]::after{content:'✓';margin-left:auto}
-:where(html:not([data-gg-mouse])) .gg-menu .gg-menu-picker-option:is(.gpfocus,:focus-visible){${focusRing('menu')}}
+:where(html:not([data-gg-mouse])) .gg-menu .gg-menu-picker-option:is(.gpfocus,:focus-visible){${focusRing('edge')}}
 .gg-menu-picker-option-text{display:flex;flex-direction:column;min-width:0}
 .gg-menu-picker-sub{font-size:.8em;font-weight:500;color:var(--gg-text-dim);text-shadow:var(--gg-text-shadow)}
 /* The accent colour row (SettingRows ColorRow): a full-width pill as tall as the segments above it; its list opens in place. */
@@ -114,7 +114,7 @@ html[data-gg-mouse] .gg-menu-native-host .gg-menu button.gg-menu-tab.DialogButto
 .gg-menu-secondary{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
 .gg-menu-quick-sliders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gg-menu-quick-sliders>[data-gg-focus="quick:brightness"],.gg-menu-quick-sliders>:only-child{grid-column:1/-1}
 .gg-menu .gg-menu-setting{padding:8px;min-height:48px;border-radius:var(--gg-r-card);font-size:var(--gg-type-body);background:transparent;transition:background var(--gg-base),box-shadow var(--gg-base),transform var(--gg-base)}
-:where(html:not([data-gg-mouse])) .gg-menu .gg-menu-setting:not(.gg-menu-setting-segments):has(.gpfocus){${focusRing('menu')};background:var(--gg-glass-strong)}
+:where(html:not([data-gg-mouse])) .gg-menu .gg-menu-setting:not(.gg-menu-setting-segments):has(.gpfocus){${focusRing('edge')};background:var(--gg-glass-strong)}
 .gg-menu .gg-menu-setting-disabled{${ghost()}}
 .gg-menu .gg-menu-setting .Panel:not(.gg-menu-segmented):not(.gg-menu-picker):not(.gg-menu-picker-list):not(.gg-menu-picker-option),.gg-menu .gg-social-input .Panel{padding:0;margin:0;border:0;background:transparent;box-shadow:none;font:inherit;min-height:0;transform:none!important;transition:none!important;animation:none!important}
 .gg-menu .gg-menu-setting [id$="_Label"]{font:inherit;color:var(--gg-text);text-shadow:var(--gg-text-shadow)}

@@ -33,6 +33,8 @@ it('declares the selected shade and its faint accent edge', () => {
 it('gives the menu a ring that follows the shape, with no growth or glow', () => {
     expect(focusRing('menu')).toBe('outline:2px solid #fff;outline-offset:2px;transform:none');
     expect(focusRing('slice')).toBe('outline:2px solid #fff;outline-offset:-2px;transform:none');
+    // Home's and the page's buttons (Michael, 2026-12-15): the ring on the button's own edge, no gap outside it.
+    expect(focusRing('edge')).toBe('outline:2px solid #fff;outline-offset:-2px;transform:none');
     expect(focusRing()).toContain('scale(1.04)');
 });
 

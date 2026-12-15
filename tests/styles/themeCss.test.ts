@@ -1,7 +1,7 @@
 import { sourcePillIcon, sourcePillLook } from '../../src/styles/sourcePill';
 import { describe, expect, it } from 'vitest';
 import { arrivalSelectors, buildAccentCss, buildArrivingCss, buildCleanCss, buildSteamEnterOffCss, steamFooterSelector, buildDownloadCss, buildInstallSizeCss, buildLaunchCss, buildRingCss, buildThemeCss, buildUnifideckCss, launchArtHostSelector, launchTargets, ThemeClasses } from '../../src/styles/themeCss';
-import { SIZE_FACTOR, defaultGrowth, homeCanvas } from '../../src/home/scale';
+import { SHARP_SNAP, SIZE_FACTOR, defaultGrowth, homeCanvas } from '../../src/home/scale';
 import { CLOUD_GLYPH_URL } from '../../src/home/cloud';
 import { ART_FILL_FILTER } from '../../src/home/heroFit';
 import { SETTLE } from '../../src/home/openTwins';
@@ -693,7 +693,7 @@ describe('game page grammar (VDL Section 7)', () => {
         // Steam CEF accepts a literal length here, but computes calc() to the initial 0px.
         expect(ruleFor(css, '.gg-eyebrow {')).toContain('overflow-clip-margin: 2em');
     });
-    it('soft Play and tiles, menu focus everywhere, info cards lift', () => {
+    it('soft Play and tiles, menu focus everywhere, info cards edged inside, never lifted', () => {
         const css = buildThemeCss(full, { restyle: true }) + buildUnifideckCss(full, { restyle: true });
         // The page's corners: 22 and 18 of its 60 (the same shares of the icon height as Home's 19 and 16 of 54).
         expect(css).toContain('border-radius: calc(var(--gg-icon) * 0.3667) !important');
@@ -706,7 +706,7 @@ describe('game page grammar (VDL Section 7)', () => {
             expect(r).not.toMatch(/box-shadow:[^;]*var\(--(glance|gg)-accent\)/); expect(r).not.toMatch(/scale\(1\.0\d/);
         }
         expect(css).toContain('outline:calc(2 * var(--gg-d)) solid #fff !important');
-        expect(css).toContain('translateY(calc(-4 * var(--gg-d)))');
+        expect(css).not.toContain('translateY(calc(-4 * var(--gg-d)))');
         expect(css).toContain('transform-style: preserve-3d');   // icon buttons keep blurring the art (57a522a)
     });
     it('a focused control never grows, so the open transition lands on the page pill at rest', () => {
@@ -904,13 +904,15 @@ describe('buildThemeCss restyle (Spotlight Home on)', () => {
         expect(buildThemeCss(steam)).not.toContain(':hover');
         for (const sel of restyled.match(/[^{}]*:hover[^{]*\{/g) ?? []) expect(sel).toContain('html[data-gg-mouse]');
     });
-    it("a card the controller selected looks like Home's focused feed card (the menu's ring, a neutral shadow, a lift), not in mouse mode", () => {
+    it("a card the controller selected gets a tight white edge inside it, as the page's buttons: no lift, no shadow, no glow (Michael, 2026-12-15), not in mouse mode", () => {
         const gate = ':where(html:not([data-gg-mouse]))';
         const look = rulesFor(restyled, `${gate} .gg-card-nav.gg-card-focus, ${gate} .gg-card-nav:focus`);
         expect(look).toContain('outline:calc(2 * var(--gg-d)) solid #fff !important;');
-        expect(look).toContain('box-shadow:0 calc(14 * var(--gg-d)) calc(28 * var(--gg-d)) calc(-12 * var(--gg-d)) rgba(0,0,0,.75) !important;');
+        expect(look).toContain('outline-offset:calc(-2 * var(--gg-d)) !important;');
+        expect(look).toContain('box-shadow:none !important;');
+        expect(look).toContain('transform:none');
+        expect(look).not.toContain('translateY');
         expect(look).not.toContain('accent');
-        expect(look).toContain('transform:translateY(calc(-4 * var(--gg-d)))');
         expect(buildThemeCss(steam)).not.toContain('gg-card-focus');
     });
     it('hides the temporary launch-option tip and marker only in the restyled page', () => {
@@ -1026,8 +1028,8 @@ describe('buildThemeCss restyle (Spotlight Home on)', () => {
         expect(rulesFor(restyled, '.ad_Inner')).toContain('transition: --glance-accent 500ms ease;');
         expect(rulesFor(restyled, ':where(html:not([data-gg-mouse])) .rt_PlayBtn > div:has(> [role="button"].gpfocus)')).toContain('outline:calc(2 * var(--gg-d)) solid #fff !important;');
         // handoff px scaled like Home: its 1440 canvas on 16:9, its 1280 canvas on 16:10
-        expect(restyled).toContain(`:root { --gg-d: calc(min(calc(100vw / 1440), calc(100vh / 810)) * ${defaultGrowth(810)} * var(--gg-size)); }`);
-        expect(restyled).toContain(`@media (max-aspect-ratio: 17/10) { :root { --gg-d: calc(min(calc(100vw / 1280), calc(100vh / 800)) * ${defaultGrowth(800)} * var(--gg-size)); } }`);
+        expect(restyled).toContain(`:root { --gg-d-fit: calc(min(calc(100vw / 1440), calc(100vh / 810)) * ${defaultGrowth(810)} * var(--gg-size)); }`);
+        expect(restyled).toContain(`@media (max-aspect-ratio: 17/10) { :root { --gg-d-fit: calc(min(calc(100vw / 1280), calc(100vh / 800)) * ${defaultGrowth(800)} * var(--gg-size)); } }`);
         expect(restyled).toContain(`:root { --gg-size: ${SIZE_FACTOR.handheld}; }`);
         expect(restyled).toContain(`@media (min-width: 1408px) and (min-height: 793px) { :root { --gg-size: ${SIZE_FACTOR.tv}; } }`);
         // eyebrow and 64px/800 title
@@ -1146,9 +1148,10 @@ describe('buildThemeCss restyle (Spotlight Home on)', () => {
         expect(rulesFor(restyled, '.gg-pill-icon')).toContain(sourcePillIcon((n) => `calc(${n} * var(--gg-d))`));
     });
     it('uses no fixed pixel sizes except hairline borders and Steam\'s own button legend', () => {
-        // (A media query's viewport thresholds are conditions, not sizes. Steam's legend is a fixed 41 css px at every screen size.)
+        // (A media query's viewport thresholds are conditions, not sizes. Steam's legend is a fixed 41 css px at every screen size.
+        // The d unit's snap window, SHARP_SNAP px around 1px, is a condition too.)
         const sizes = restyled.replace(/@media[^{]*\{/g, '{');
-        const fixed = [...sizes.matchAll(/(\d+(?:\.\d+)?)px/g)].map((m) => m[1]).filter((n) => !['0', '1', '999', String(STEAM_LEGEND_PX)].includes(n));
+        const fixed = [...sizes.matchAll(/(\d+(?:\.\d+)?)px/g)].map((m) => m[1]).filter((n) => !['0', '1', '999', String(STEAM_LEGEND_PX), String(SHARP_SNAP)].includes(n));
         expect(fixed).toEqual([]);
     });
     it('a TV sets the Play row and cards from the bottom: the cards (three description lines) end 24 above Steam\'s legend; the handheld keeps its place', () => {
@@ -1229,7 +1232,7 @@ describe('buildThemeCss restyle (Spotlight Home on)', () => {
         // (100vh only in the Play row's anchor variable, which the 1.1.1 layout rules read: the default and the TV's, and in
         // the d unit's height limit, the shared scale rule with Home: home/scale.ts)
         // z-index is confined to our hero (touchable cards) and title block (the stacking context formerly made by its transform).
-        expect(extra(steam).replace(/--gg-play-top: [^;]*;/g, '').replace(/--gg-d: [^;]*;/g, '').replace('.gg-hero { z-index: 2; pointer-events: none; }', '').replace(/(\.ad_Inner > \.gg-titleblock \{[^}]*?)z-index: 0;/, '$1')).not.toMatch(/z-index|100vh/);
+        expect(extra(steam).replace(/--gg-play-top: [^;]*;/g, '').replace(/--gg-d(-fit)?: [^;]*;/g, '').replace('.gg-hero { z-index: 2; pointer-events: none; }', '').replace(/(\.ad_Inner > \.gg-titleblock \{[^}]*?)z-index: 0;/, '$1')).not.toMatch(/z-index|100vh/);
     });
 });
 
@@ -1315,10 +1318,25 @@ describe('buildDownloadCss (restyled Play pill fill)', () => {
 });
 
 describe('the page layout constants', () => {
+    it('--gg-d is the fitted unit drawn at exactly 1px within SHARP_SNAP, as Home (the open end frame matched Home, not the page: a jump on the PS5 TV, 2026-12-15)', () => {
+        const css = buildThemeCss(full, { restyle: true });
+        const snap = /:root \{ --gg-d: (clamp\([^;]*\)); \}/.exec(css)?.[1] ?? '';
+        expect(snap).toContain(`max(calc(var(--gg-d-fit) - 1px), calc(1px - var(--gg-d-fit)))`);
+        expect(snap).toContain(`${SHARP_SNAP}px`);
+        // Evaluated as CSS would: 1px inside the window, the fitted unit outside it.
+        const evalSnap = (x: number) => { const L = Math.min(1, Math.max(0, (SHARP_SNAP - Math.max(x - 1, 1 - x)) * 1e6)); return Math.min(1 + (1 - L) * 1e6, Math.max(1 - (1 - L) * 1e6, x)); };
+        expect(evalSnap(0.995842)).toBe(1);
+        expect(evalSnap(1.0086)).toBe(1);
+        expect(evalSnap(0.67)).toBeCloseTo(0.67, 10);
+        expect(evalSnap(1.33)).toBeCloseTo(1.33, 10);
+    });
     it('pageDUnit follows --gg-d: a 1440 wide canvas on 16:9, 1280 on 16:10 and narrower', () => {
         // With Home's default growth (#55): 810 tall canvases x defaultGrowth(810), 800 tall x defaultGrowth(800).
         expect(pageDUnit(1500, 844)).toBeCloseTo((1500 / 1440) * defaultGrowth(810) * SIZE_FACTOR.tv);
-        expect(pageDUnit(1280, 800)).toBeCloseTo(defaultGrowth(800) * SIZE_FACTOR.handheld);
+        // Within SHARP_SNAP of 1 (1500 x 844 at 0.996, 1280 x 800 at 1.009): exactly 1, as Home.
+        expect(pageDUnit(1280, 800)).toBe(1);
+        expect(pageDUnit(1500, 844)).toBe(1);
+        expect(pageDUnit(854, 534)).toBeCloseTo((854 / 1280) * defaultGrowth(800) * SIZE_FACTOR.handheld);
         expect(pageDUnit(828, 466)).toBeCloseTo((828 / 1440) * defaultGrowth(810) * SIZE_FACTOR.handheld);
     });
     it('pageDUnit scales a screen wider than 16:9 by its height, as Home does (one rule keeps the open transition aligned)', () => {
@@ -1589,8 +1607,8 @@ describe('the page takes the default growth (#55)', () => {
     it('gives the page the same unit as Home', () => expect(pageDUnit(1920, 1080)).toBeCloseTo(homeCanvas(1920, 1080).scale, 10));
     it('multiplies the page unit by Home\'s growth for each canvas shape', () => {
         const css = buildThemeCss(full, { restyle: true });
-        expect(css).toContain(`:root { --gg-d: calc(min(calc(100vw / 1440), calc(100vh / 810)) * ${defaultGrowth(810)} * var(--gg-size)); }`);
-        expect(css).toContain(`@media (max-aspect-ratio: 17/10) { :root { --gg-d: calc(min(calc(100vw / 1280), calc(100vh / 800)) * ${defaultGrowth(800)} * var(--gg-size)); } }`);
+        expect(css).toContain(`:root { --gg-d-fit: calc(min(calc(100vw / 1440), calc(100vh / 810)) * ${defaultGrowth(810)} * var(--gg-size)); }`);
+        expect(css).toContain(`@media (max-aspect-ratio: 17/10) { :root { --gg-d-fit: calc(min(calc(100vw / 1280), calc(100vh / 800)) * ${defaultGrowth(800)} * var(--gg-size)); } }`);
     });
 });
 

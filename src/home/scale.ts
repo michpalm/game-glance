@@ -70,6 +70,15 @@ export function sizeFactor(width: number, height: number): number {
 }
 
 /**
+ * A canvas this close to scale 1 is drawn at exactly 1, its logical size the window's (a few px more room, the same
+ * sizes). Steam's browser draws Home's glass (chips, buttons, players, tabs) as layers at full size and then resamples
+ * them by the canvas scale: at the PS5 TV's 0.996 (1500 x 844 css px, Steam's auto scale on 16:9) every letter on glass
+ * was soft (measured 2026-12-15). Scales far from 1 (the Deck's 0.67) still resample; that needs Home drawn without a
+ * scale transform (after 4.0).
+ */
+export const SHARP_SNAP = 0.012;
+
+/**
  * The canvas Home, the restyled page (themeCss pageDUnit), the status bar and the open transition are drawn on: the
  * authored canvas fitted to the window (baseCanvas), grown by defaultGrowth times sizeFactor, so its logical size
  * changes by the inverse. A window of unknown size is not grown.
@@ -78,5 +87,7 @@ export function homeCanvas(width: number, height: number): HomeCanvas {
     const base = baseCanvas(width, height);
     if (!(Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0)) return base;
     const g = defaultGrowth(base.logicalHeight) * sizeFactor(width, height);
-    return { logicalWidth: base.logicalWidth / g, logicalHeight: base.logicalHeight / g, scale: base.scale * g };
+    const scale = base.scale * g;
+    if (Math.abs(scale - 1) <= SHARP_SNAP) return { logicalWidth: width, logicalHeight: height, scale: 1 };
+    return { logicalWidth: base.logicalWidth / g, logicalHeight: base.logicalHeight / g, scale };
 }

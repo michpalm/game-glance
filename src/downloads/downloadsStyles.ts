@@ -66,5 +66,5 @@ ${DONE} .gg-dl-sub{font-size:${u(18)}}
 .gg-dl-tag-paused{color:var(--gg-text-dim)}
 .gg-dl-done-mark{flex:none;font-size:${u(18)};font-weight:var(--gg-weight-heading);color:var(--gg-ok,#5fd1ae)}
 .gg-dl-empty{margin:${u(12)} ${u(6)};font-size:${u(20)};color:var(--gg-text-dim)}
-${ROW}${FOCUS},${DONE}${FOCUS},${CARD}${FOCUS}{${focusRing('menu')};background:var(--gg-glass-strong);color:var(--gg-text)}
+${ROW}${FOCUS},${DONE}${FOCUS},${CARD}${FOCUS}{${focusRing('edge')};background:var(--gg-glass-strong);color:var(--gg-text)}
 `;
