@@ -184,7 +184,7 @@ describe('the menu keyboard', () => {
         expect(css(`${key}.gg-keyboard-send`)).toContain('background:var(--gg-accent)');
     });
     it('rings a focused key with the menu’s white ring', () => {
-        expect(socialStyles).toContain(`:where(html:not([data-gg-mouse])) ${key}:is(.gpfocus,:focus-visible){${focusRing('menu')}`);
+        expect(socialStyles).toContain(`:where(html:not([data-gg-mouse])) ${key}:is(.gpfocus,:focus-visible){${focusRing('edge')}`);
     });
     it('shows the strip’s "Hold to move" label only while the move button has controller focus', () => {
         const label = css('.gg-keyboard-strip-label');

@@ -61,6 +61,10 @@ function rule(selector: string, body: string): string {
  * (.gh-source): it holds glass, so it never fades as one layer (that showed both pills' art sharp, then snapped).
  */
 /** The hero's dim (--gh-dim): none at rest; with the feed sheet up 25%, since the frost calms the art (Michael, 2026-11-19: 45% left dark cards hard to see). */
+/** The selected game's look (Michael, 2026-12-15): a fine white edge and a soft white halo, in canvas px. */
+export const CAP_HALO = '0 0 0 1px rgba(255,255,255,.6), 0 0 22px 2px rgba(255,255,255,.17), 0 0 50px 4px rgba(255,255,255,.05)';
+/** ...and its reflection below, fading in from about two thirds down the reflected card. */
+export const CAP_REFLECTION = 'below 6px linear-gradient(to bottom, transparent 62%, rgba(255,255,255,.35))';
 export const FEED_DIM = { rest: 0, sheet: 0.25 } as const;
 export const HOME_GLASS = ['.gh-chip', '.gh-btn', '.gh-store-choice', '.gh-store-face', '.gh-family', '.gh-players', '.gh-lib-body', '.gh-card', '.gh-cal-day'];
 /** Hover looks apply only in mouse mode (mouseMode). */
@@ -284,6 +288,10 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
     const k = geo.fine;
     // The recents edge glow and shadows scale with the cards; the 1px ring stays crisp.
     const capShadow = `0 ${k(6)}px ${k(20)}px -${k(10)}px rgba(0,0,0,.6)`;
+    // The selected game (Michael, 2026-12-15, "4b" on the PS5 TV): no ring outside the card, which read as a frame
+    // around the game. A fine white edge on it, a soft white halo behind it and its reflection below. Static: they change
+    // at once, as the ring did (a box-shadow transition repaints the 50px halo every frame).
+    const capSelected = `outline: none; box-shadow: ${CAP_HALO}; -webkit-box-reflect: ${CAP_REFLECTION}; transform: none; --gh-edge: rgba(255,255,255,.35)`;
     const t = TITLE_BLOCK;
     return [
         `@property --glance-accent { syntax: '<color>'; inherits: true; initial-value: ${DEFAULT_ACCENT}; }`,
@@ -407,7 +415,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // The store pill turned off: the family pill alone, ending where the store pill would (HomePills' bare).
         rule('.gh-source-bare > .gh-family', 'right: 0'),
         rule('.gh-store-choice, .gh-store-face', `display: inline-flex; align-items: center; border: 1px solid; color: #fff; ${sourcePillLook(px)}`),
-        rule(':where(html:not([data-gg-mouse])) .gh-copy-choice.gh-pill-focus, :where(html:not([data-gg-mouse])) .gh-copy-choice:focus, :where(html:not([data-gg-mouse])) .gh-store-choice.gh-pill-focus, :where(html:not([data-gg-mouse])) .gh-store-choice:focus', focusRing('menu')),
+        rule(':where(html:not([data-gg-mouse])) .gh-copy-choice.gh-pill-focus, :where(html:not([data-gg-mouse])) .gh-copy-choice:focus, :where(html:not([data-gg-mouse])) .gh-store-choice.gh-pill-focus, :where(html:not([data-gg-mouse])) .gh-store-choice:focus', focusRing('edge')),
         // The ring sets transform: none; the copy pill keeps its centring (Section 7: no growth).
         rule(`${NOT_MOUSE} .gh-copy-choice.gh-pill-focus, ${NOT_MOUSE} .gh-copy-choice:focus`, 'transform: translateY(-50%)'),
         rule('html[data-gg-mouse] .gh-copy-choice:hover, html[data-gg-mouse] .gh-store-choice:hover', 'box-shadow: 0 0 0 2px rgba(255,255,255,.45)'),
@@ -448,8 +456,9 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         rule('.gh-btn-play svg', `width: ${HOME_PILL.icon}px; height: ${HOME_PILL.icon}px; margin: 0`),
         rule('.gh-btn-icon', 'display: flex; align-items: center; justify-content: center; line-height: 1'),
         rule('.gh-btn-play .gh-btn-icon', `font-size: ${HOME_PILL.icon}px`),
-        // Section 7: the menu's ring, no glow or growth; a glass tile steps up to glass-strong, Play keeps its accent fill.
-        rule(`${NOT_MOUSE} .gh-btn.gh-focus`, focusRing('menu')),
+        // A white ring on the button's own edge (Michael, 2026-12-15: the ring outside read as a frame), no glow or growth;
+        // a glass tile steps up to glass-strong, Play keeps its accent fill.
+        rule(`${NOT_MOUSE} .gh-btn.gh-focus`, focusRing('edge')),
         rule(`${NOT_MOUSE} .gh-btn-circle.gh-focus`, `background: ${TOKENS.strong}`),
         // A mouse over a button (mouseMode, never a finger or the controller): the game cards' hover ring, ring only (focused
         // too: the focus looks are off in mouse mode, NOT_MOUSE). The stream
@@ -470,7 +479,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
             border: none; border-radius: 0 ${R_ACTION}px ${R_ACTION}px 0; backdrop-filter: none; box-shadow: none; transform: none`),
         rule(`${NOT_MOUSE} .gh-actions > .gh-btn-stream.gh-focus`, 'background: transparent; box-shadow: none; transform: none'),
         // The arrow focused: the whole pill shows Home's focus, as the page's pill does for its arrow; the segment is tinted.
-        rule(`${NOT_MOUSE} .gh-actions > .gh-btn-play:has(+ .gh-btn-stream.gh-focus)`, focusRing('menu')),
+        rule(`${NOT_MOUSE} .gh-actions > .gh-btn-play:has(+ .gh-btn-stream.gh-focus)`, focusRing('edge')),
         rule(`${NOT_MOUSE} .gh-actions > .gh-btn-play:has(+ .gh-btn-stream.gh-focus) > .gh-play-arrow`, 'background: rgba(255,255,255,.28)'),
 
         // Recents row (handoff: left 44, 140 tall; times the card scale, its bottom stays at 688 and it grows upwards
@@ -505,7 +514,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // ended inside it at a fractional device pixel, leaving a bright 1-device-px row of un-shaded art at the bottom.
         rule('.gh-cap::after', `content: ''; position: absolute; inset: 0; margin: 0; padding: 0; border-radius: inherit; pointer-events: none;
             box-shadow: inset 0 0 0 1px var(--gh-edge); transition: box-shadow ${CAP_STATE_MS}ms`),
-        rule('.gh-cap.gh-cap-focus', `${focusRing('level')}; --gh-edge: rgba(255,255,255,.35)`),
+        rule('.gh-cap.gh-cap-focus', capSelected),
         rule('.gh-cap-blur', `position: absolute; inset: -${k(30)}px; background-size: cover; background-position: center; filter: blur(${k(22)}px) brightness(.75)`),
         // Wide art is mounted only on the expanded capsule, after (over) the portrait, and fades in. The portrait is
         // never hidden: loaded wide art is opaque and covers it; if every wide url fails, the portrait shows through.
@@ -523,11 +532,18 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // While the card row has focus the selected card (or the Library card) is the focused one: the menu's white ring just
         // outside it and a neutral shadow, level in its row (Section 7: no accent glow or bar). Unfocused it keeps its resting look. Only the selected card: in
         // Steam's row style the wide card is the first game, selected or not.
-        rule('.gh-recents-focus .gh-cap-sel, .gh-recents-focus .gh-cap-lib-on', `${focusRing('level')}; --gh-edge: rgba(255,255,255,.35)`),
+        rule('.gh-recents-focus .gh-cap-sel, .gh-recents-focus .gh-cap-lib-on', capSelected),
+        // No reflection while a game opens: the row fades out under it, and Chromium redraws the reflection every frame of
+        // the fade, which halved the frame rate at 4K (PS5, 2026-12-15). The halo stays; the row's fade takes it away.
+        // (initial, not none: Steam's Chromium 126 drops `-webkit-box-reflect: none` as invalid.)
+        rule('.gh-root[data-gh-opening] .gh-cap', '-webkit-box-reflect: initial'),
         // The selected card's brighter edge, wide or narrow (a fast L1/R1 run, home/fastCycle, keeps it narrow).
         rule('.gh-cap-sel', '--gh-edge: rgba(255,255,255,.35)'),
         // A game not installed here (RecentsRow.greyedOut) is grey until selected, as Steam's library shows them.
         rule('.gh-cap-off:not(.gh-cap-sel)', 'filter: grayscale(1) brightness(.7)'),
+        // Selected, it takes its colour at once (no filter transition): an animated filter held back the reflection until the
+        // fade ended, so it popped in late (Endacopia, PS5, 2026-12-15). Leaving the selection, the grey still fades in.
+        rule('.gh-cap.gh-cap-sel', `transition: left ${SLIDE}, width ${SLIDE}, opacity ${CAP_STATE_MS}ms`),
         // A mouse over a card (home/mouse.hoverKey, never a finger): a faint white ring, half the selection's and without
         // its accent glow, and a little brighter; an uninstalled game loses some of its grey. Not the selected card.
         rule('.gh-cap.gh-cap-hover:not(.gh-cap-sel):not(.gh-cap-lib-on)', `box-shadow: ${hoverRing('2px')}, ${capShadow}; filter: brightness(1.12)`),
@@ -542,6 +558,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         rule(`.gh-root:is(.gh-back, [${RETURN_ATTR}]):not(.gh-bridge):not([data-gh-opening]):not([data-gh-closing]) .gh-safe :is(${HOME_GLASS.join(', ')}), .gh-root:is(.gh-back, [${RETURN_ATTR}]):not(.gh-bridge):not([data-gh-opening]):not([data-gh-closing]) :is(.gh-safe, .gh-safe :has(${HOME_GLASS.join(', ')})) > :not(:has(${HOME_GLASS.join(', ')})):not(${HOME_GLASS.join(', ')})`,
             `animation: gh-return-in ${RETURN_TIMINGS.fade}ms ease backwards`),
         rule('.gh-recents-snap .gh-cap', `transition: left ${SETTLE_WIDEN_MS}ms ${SLIDE_EASE}, width ${SETTLE_WIDEN_MS}ms ${SLIDE_EASE}, opacity ${CAP_STATE_MS}ms, filter ${CAP_STATE_MS}ms`),
+        rule('.gh-recents-snap .gh-cap.gh-cap-sel', `transition: left ${SETTLE_WIDEN_MS}ms ${SLIDE_EASE}, width ${SETTLE_WIDEN_MS}ms ${SLIDE_EASE}, opacity ${CAP_STATE_MS}ms`),
         // "View more in your Library" card.
         rule('.gh-cap-lib', '--gh-edge: rgba(255,255,255,.14)'),
         rule('.gh-cap-lib.gh-cap-lib-on', '--gh-edge: rgba(255,255,255,.35)'),
@@ -944,11 +961,11 @@ export function openingRules(): string[] {
         // Its ring is drawn outside the canvas (.gh-open-play-ring, below).
         rule(`${M} ${play}::after`, `content: ''; position: absolute; left: var(--gho-play-inset-x); top: calc(var(--gho-play-dy) + var(--gho-play-inset-y)); width: var(--gho-play-page-w); height: var(--gho-play-page-h); border-radius: var(--gho-play-page-radius); background: var(--glance-accent); box-shadow: none; pointer-events: none`),
         soft(`${M} ${play}::after`, 'opacity: 0; transform-origin: 0 0; transform: var(--gho-play-settle-from, none)'),
-        // The page's focus ring, outside the scaled canvas (SpotlightHome .gh-open-play-ring; openMotion --gho-pring-*): the
+        // The page's focus ring (inset, as the page's Play edge), outside the scaled canvas (SpotlightHome .gh-open-play-ring; openMotion --gho-pring-*): the
         // page's own outline on the page pill's box, so Chromium rounds its width and gap to whole device px as it rounds the
         // page's. It grows from Home's pill and settles in as the pill comes to rest. No ring without its variables (--gho-pring-on).
         rule('.gh-open-play-ring', `display: none; position: absolute; left: 0; top: 0; margin: 0; padding: 0; pointer-events: none; transform-origin: 0 0; box-sizing: border-box; background: none;
-            border-radius: var(--gho-pring-r, 0px); outline: calc(var(--gho-pring-on, 0) * 2px * var(--gho-x-d)) solid #fff; outline-offset: calc(2px * var(--gho-x-d))`),
+            border-radius: var(--gho-pring-r, 0px); outline: calc(var(--gho-pring-on, 0) * 2px * var(--gho-x-d)) solid #fff; outline-offset: calc(-2px * var(--gho-x-d))`),
         rule(`${M} .gh-open-play-ring`, `display: block; left: calc(var(--gho-pring-x, 0) * 1px); top: calc(var(--gho-pring-y, 0) * 1px); width: calc(var(--gho-pring-w, 0) * 1px); height: calc(var(--gho-pring-h, 0) * 1px);
             transform: var(--gho-pring-from, none); opacity: 0`),
         rule(`${MT} .gh-open-play-ring`, `${settle}; transform: none; transition: ${move}`),

@@ -117,14 +117,43 @@ describe('feed tabs (VDL Section 7)', () => {
     });
 });
 
+describe('the selected game: a soft white halo and a reflection (Michael, 2026-12-15)', () => {
+    it('an uninstalled game turns to colour at once when selected, so its reflection is there at once (Endacopia, PS5, 2026-12-15)', () => {
+        const css = homeCss();
+        const sel = ruleFor(css, '.gh-cap.gh-cap-sel');
+        expect(sel).toMatch(/transition: left [^;]*, width [^;]*, opacity \d+ms/);
+        expect(sel).not.toContain('filter');
+        expect(ruleFor(css, '.gh-recents-snap .gh-cap.gh-cap-sel')).not.toContain('filter');
+        // Leaving the selection, the grey still fades in (the card's own transition).
+        expect(ruleFor(css, '.gh-cap')).toContain('filter 220ms');
+    });
+    it('drops the reflection while a game opens: drawn under the fading row it halved the frame rate at 4K (PS5, 2026-12-15)', () => {
+        const css = homeCss();
+        expect(css).toMatch(/\.gh-root\[data-gh-opening\] \.gh-cap \{[^}]*-webkit-box-reflect: initial/);
+        expect(css.indexOf('.gh-root[data-gh-opening] .gh-cap {')).toBeGreaterThan(css.indexOf('.gh-recents-focus .gh-cap-sel, .gh-recents-focus .gh-cap-lib-on {'));
+    });
+    it('the selected or Library card has no ring outside it: a fine edge, a soft halo and a reflection below', () => {
+        const css = homeCss();
+        for (const sel of ['.gh-cap.gh-cap-focus', '.gh-recents-focus .gh-cap-sel']) {
+            const r = ruleFor(css, sel);
+            expect(r).toContain('outline: none');
+            expect(r).toContain('box-shadow: 0 0 0 1px rgba(255,255,255,.6), 0 0 22px 2px rgba(255,255,255,.17), 0 0 50px 4px rgba(255,255,255,.05)');
+            expect(r).toContain('-webkit-box-reflect: below 6px linear-gradient(to bottom, transparent 62%, rgba(255,255,255,.35))');
+            expect(r).not.toContain('glance-accent');
+            expect(r).not.toContain('translateY');
+        }
+    });
+    it('the halo changes at once, as the ring did: no box-shadow transition on the cards (a 50px shadow repaints every frame)', () => {
+        expect(ruleFor(homeCss(), '.gh-cap')).not.toMatch(/transition:[^;]*box-shadow/);
+    });
+});
+
 describe('card and capsule focus (VDL Section 7)', () => {
     it('feed cards lift with the ring and a neutral shadow; capsules stay level', () => {
         const css = homeCss();
         expect(ruleFor(css, '.gh-card.gh-card-focus')).toContain('translateY(-4px)');
-        for (const sel of ['.gh-card.gh-card-focus', '.gh-cap.gh-cap-focus', '.gh-recents-focus .gh-cap-sel']) {
-            const r = ruleFor(css, sel);
-            expect(r).toContain('outline:2px solid #fff'); expect(r).toContain('rgba(0,0,0,.75)'); expect(r).not.toContain('glance-accent');
-        }
+        const card = ruleFor(css, '.gh-card.gh-card-focus');
+        expect(card).toContain('outline:2px solid #fff'); expect(card).toContain('rgba(0,0,0,.75)'); expect(card).not.toContain('glance-accent');
         expect(ruleFor(css, '.gh-cap.gh-cap-focus')).not.toContain('translateY');
         expect(css).not.toMatch(/\.gh-(card|cap)-bar/);
     });
@@ -386,7 +415,7 @@ describe('homeCss', () => {
     it('focus looks follow DOM focus too: after a tap, a click or the wheel Steam drops its focus classes', () => {
         const css = homeCss(CARD_SCALE_HANDHELD);
         // The selected card's ring, with the row under DOM focus.
-        expect(css).toMatch(/\.gh-recents:focus \.gh-cap-sel, \.gh-recents:focus \.gh-cap-lib-on\s*\{[^}]*outline:2px solid #fff/);
+        expect(css).toMatch(/\.gh-recents:focus \.gh-cap-sel, \.gh-recents:focus \.gh-cap-lib-on\s*\{[^}]*box-shadow: 0 0 0 1px rgba\(255,255,255,\.6\)/);
         // A button, the Play pill's growth, a feed card and a tab's line.
         expect(css).toMatch(/\.gh-btn:focus\s*\{[^}]*outline:2px solid #fff/);
         expect(css).toMatch(/\.gh-card:focus\s*\{[^}]*translateY\(-4px\)/);
@@ -423,7 +452,7 @@ describe('homeCss', () => {
         // While the card row has focus, the selected (or Library) card gets the menu's white ring outside it and a neutral
         // shadow, and no bar. Wide or narrow (a fast L1/R1 run), only the selected card
         // (gh-cap-sel): in Steam's row style the wide card is the first game, selected or not, and gets no ring.
-        expect(css).toMatch(/\.gh-recents-focus \.gh-cap-sel, \.gh-recents-focus \.gh-cap-lib-on, \.gh-recents:focus \.gh-cap-sel, \.gh-recents:focus \.gh-cap-lib-on\s*\{[^}]*outline:2px solid #fff[^}]*rgba\(0,0,0,\.75\)/);
+        expect(css).toMatch(/\.gh-recents-focus \.gh-cap-sel, \.gh-recents-focus \.gh-cap-lib-on, \.gh-recents:focus \.gh-cap-sel, \.gh-recents:focus \.gh-cap-lib-on\s*\{[^}]*outline: none[^}]*box-shadow: 0 0 0 1px rgba\(255,255,255,\.6\)/);
         expect(css).not.toMatch(/gh-recents-focus[^{]*\.gh-cap-bar/);
         expect(css).not.toMatch(/\.gh-cap-wide[,\s]*\{[^}]*(box-shadow|--gh-edge)/);
         expect(css).not.toMatch(/\.gh-recents-focus \.gh-cap-wide/);
@@ -445,13 +474,13 @@ describe('homeCss', () => {
         expect(hand).toMatch(/\.gh-recents\s*\{[^}]*top:\s*calc\(478px - var\(--gh-top\)\)\s*!important[^}]*height:\s*210px/);
         expect(hand).toMatch(/\.gh-cap\s*\{[^}]*height:\s*210px\s*!important[^}]*border-radius:\s*calc\(12px \* var\(--gh-cover-round, 1\)\)/);
         expect(hand).toMatch(/\.gh-cap-cover\s*\{[^}]*width:\s*140px/);
-        expect(hand).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*box-shadow:0 14px 28px -12px rgba\(0,0,0,\.75\)/);
+        expect(hand).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*box-shadow: 0 0 0 1px rgba\(255,255,255,\.6\)/);
         expect(hand).toMatch(/\.gh-ghost-icon\s*\{[^}]*width:\s*54px/);
         const dock = homeCss(1.6);
         expect(dock).toMatch(/\.gh-recents\s*\{[^}]*top:\s*calc\(464px - var\(--gh-top\)\)\s*!important[^}]*height:\s*224px/);
         expect(dock).toMatch(/\.gh-cap\s*\{[^}]*height:\s*224px\s*!important[^}]*border-radius:\s*calc\(12\.8px \* var\(--gh-cover-round, 1\)\)/);
         expect(dock).toMatch(/\.gh-cap-cover\s*\{[^}]*width:\s*149px/);
-        expect(dock).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*box-shadow:0 14px 28px -12px rgba\(0,0,0,\.75\)/);
+        expect(dock).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*box-shadow: 0 0 0 1px rgba\(255,255,255,\.6\)/);
         expect(dock).toMatch(/\.gh-ghost-icon\s*\{[^}]*width:\s*57\.6px[^}]*font-size:\s*32px/);
         expect(dock).toMatch(/\.gh-ghost-label\s*\{[^}]*font-size:\s*15\.2px/);
         // Default (before Home has measured its box): handheld.
@@ -557,7 +586,7 @@ describe('homeCss', () => {
         expect(css).toMatch(/\.gh-title-block\s*\{[^}]*top:\s*calc\(180px - var\(--gh-top\)\)[^}]*gap:\s*18px/);
         expect(css).toMatch(/\.gh-actions\s*\{[^}]*margin:\s*33px 0 0 0/); // 8 + the logo lift (25)
         expect(css).toMatch(/\.gh-btn\s*\{[^}]*height:\s*54px/);
-        expect(homeCss(CARD_SCALE_DOCKED)).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*0 14px 28px -12px rgba\(0,0,0,\.75\)/);
+        expect(homeCss(CARD_SCALE_DOCKED)).toMatch(/\.gh-cap\.gh-cap-focus\s*\{[^}]*0 0 22px 2px rgba\(255,255,255,\.17\)/);
     });
     describe('stackShift: the whole Home stack moves down into the bottom slack', () => {
         // Tab strip 700 + 33.6 (padding 8 + 10, 13px at line-height 1.2) = 733.6; it ends 18 above the 46 legend reserve.
@@ -1018,9 +1047,11 @@ describe('homeCss Play pill', () => {
         expect(body).toContain('color: #fff');
         expect(body).not.toContain('--gh-on-accent');
     });
-    it("focused: the menu's white ring, no glow or growth (the page focuses its Play the same)", () => {
+    it("focused: a white edge on the button itself, no gap, glow or growth (Michael, 2026-12-15; the page focuses its Play the same)", () => {
         const body = /:where\(html:not\(\[data-gg-mouse\]\)\) \.gh-btn\.gh-focus, :where\(html:not\(\[data-gg-mouse\]\)\) \.gh-btn:focus \{([^}]*)\}/.exec(homeCss())?.[1] ?? '';
-        expect(body).toContain('outline:2px solid #fff'); expect(body).toContain('outline-offset:2px');
+        expect(body).toContain('outline:2px solid #fff'); expect(body).toContain('outline-offset:-2px');
+        expect(body).not.toMatch(/box-shadow/);
+        expect(homeCss()).toMatch(/\.gh-btn-play:has\(\+ \.gh-btn-stream\.gh-focus\)[^{]*\{[^}]*outline-offset:-2px/);
         expect(body).not.toContain('scale(');
         expect(homeCss()).not.toMatch(/\.gh-btn-play\.gh-focus[^{]*\{[^}]*scale\(/);
     });
@@ -1353,7 +1384,8 @@ describe("the page's own Play ring and circle edges in the open transition", () 
         const ring = ruleFor(css, '.gh-open-play-ring');
         expect(ring).toContain('display: none');
         expect(ring).toContain('outline: calc(var(--gho-pring-on, 0) * 2px * var(--gho-x-d)) solid #fff');
-        expect(ring).toContain('outline-offset: calc(2px * var(--gho-x-d))');
+        // Inset, as the page's Play edge (themeCss actionRing, focusRing 'edge': -2 d): drawn outside it jumped in at the handoff (PS5, 2026-12-15).
+        expect(ring).toContain('outline-offset: calc(-2px * var(--gho-x-d))');
         expect(ring).toContain('border-radius: var(--gho-pring-r, 0px)');
         expect(ring).not.toContain('background: var(');
     });

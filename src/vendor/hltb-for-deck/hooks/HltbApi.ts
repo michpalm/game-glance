@@ -706,7 +706,7 @@ async function fetchMostCompatibleGameData(
     appName: string,
     appId?: number,
     hltbGameId?: number
-) {
+): Promise<GameData | typeof HLTB_NO_MATCH | null> {
     if (typeof hltbGameId === 'number') {
         return await fetchGameData(hltbGameId);
     }
@@ -769,20 +769,38 @@ async function fetchMostCompatibleGameData(
         return getGameData(possibleChoices[0].item.game_id);
     }
 
-    return null;
+    // game-glance local patch (#114): the search answered with nothing, unlike a failed request (null).
+    return HLTB_NO_MATCH;
 }
+
+/**
+ * game-glance local patch (#114): HowLongToBeat's search answered and had no game for the name. Kept apart from null
+ * (the request failed), so a failure is never cached as "no match".
+ */
+export const HLTB_NO_MATCH = 'noMatch' as const;
 
 export async function fetchHltbGameStats(
     appName: string,
     appId?: number,
     hltbGameId?: number
 ): Promise<HLTBGameStats | null> {
+    const result = await fetchHltbGameLookup(appName, appId, hltbGameId);
+    return result === HLTB_NO_MATCH ? null : result;
+}
+
+/** fetchHltbGameStats, telling a search with no match (HLTB_NO_MATCH) from a failure (null). game-glance local patch (#114). */
+export async function fetchHltbGameLookup(
+    appName: string,
+    appId?: number,
+    hltbGameId?: number
+): Promise<HLTBGameStats | typeof HLTB_NO_MATCH | null> {
     try {
         const gameData = await fetchMostCompatibleGameData(
             appName,
             appId,
             hltbGameId
         );
+        if (gameData === HLTB_NO_MATCH) return HLTB_NO_MATCH;
         if (gameData) {
             return {
                 mainStat:

@@ -1,7 +1,7 @@
 import * as Decky from '@decky/ui';
 import { findSteamModule as findModule, findSteamExport as findModuleExport, lookupPath } from '../steam/lookup';
 import { streamMenuFallback } from '../steam/liveClasses';
-import type { ComponentType } from 'react';
+import { createElement, type ComponentType } from 'react';
 import { memoLookup } from './moduleLookup';
 
 /**
@@ -25,6 +25,66 @@ type Icon = ComponentType<Record<string, unknown>>;
 export const steamControllerIcon = memoLookup<Icon>('controller icon', () =>
     findModuleExport((e: unknown) => typeof e === 'function' && isPageControllerIcon(Function.prototype.toString.call(e))) ?? null,
 );
+
+/**
+ * The controller types Steam's game page draws as themselves on its controller button (Xbox 360, Xbox One, Xbox Elite,
+ * PS4, PS5, PS5 Edge: EControllerType, read from the page's own switch on the PS5, 2026-12-15); any other gets the
+ * generic Big Picture gamepad (steamControllerIcon).
+ */
+export const PAGE_GLYPH_TYPES: ReadonlySet<number> = new Set([31, 32, 34, 45, 46, 48]);
+
+interface SteamController { eControllerType?: number; eControllerStyle?: number }
+export interface ControllerStore { GetController(index: number): SteamController | undefined; GetControllers(): SteamController[] | undefined }
+
+/**
+ * The type and style the page's controller button draws: the most recently active controller (else the first, as the
+ * page), when its type is one the page draws as itself; null for the generic gamepad. Pure but for the store's reads.
+ */
+export function pageControllerType(store: ControllerStore | null, activeIndex: number): { controllerType: number; controllerStyle: number } | null {
+    try {
+        const c = store?.GetController(activeIndex) ?? store?.GetControllers()?.[0];
+        if (!c || typeof c.eControllerType !== 'number' || !PAGE_GLYPH_TYPES.has(c.eControllerType)) return null;
+        return { controllerType: c.eControllerType, controllerStyle: c.eControllerStyle ?? 0 };
+    } catch {
+        return null;
+    }
+}
+
+/** Steam's controller glyph by type (the icon module's `ControllerType`, next to `CloudSync`). */
+export const steamControllerTypeIcon = memoLookup<Icon>('controller type icon', () =>
+    findModule((m: any) => m && typeof m.CloudSync === 'function' && typeof m.ControllerType === 'function')?.ControllerType ?? null,
+);
+
+/** Steam's controller store (GetController, GetControllers), found by its methods. */
+export const steamControllerStore = memoLookup<ControllerStore>('controller store', () =>
+    findModuleExport((e: any) => !!e && typeof e === 'object' && typeof e.GetController === 'function' && typeof e.GetControllers === 'function' && typeof e.GetControllerTypeString === 'function') ?? null,
+);
+
+/** Steam's index of the most recently active controller (its UI store's MostRecentlyActiveControllerIndex, read live). */
+const activeIndexHolder = memoLookup<{ get(): number }>('active controller index', () => {
+    const ui = findModuleExport((e: any) => !!e && typeof e === 'object' && typeof e.MostRecentlyActiveControllerIndex === 'number') as any;
+    return ui ? { get: () => ui.MostRecentlyActiveControllerIndex ?? 0 } : null;
+});
+
+/** The page's controller glyph for the active controller, as a component with its props bound; null: the generic one. */
+export function pageControllerGlyph(): Icon | null {
+    const Glyph = steamControllerTypeIcon();
+    if (!Glyph) return null;
+    const type = pageControllerType(steamControllerStore(), activeIndexHolder()?.get() ?? 0);
+    if (!type) return null;
+    return glyphFor(Glyph, type.controllerType, type.controllerStyle);
+}
+
+const glyphs = new Map<string, Icon>();
+function glyphFor(Glyph: Icon, controllerType: number, controllerStyle: number): Icon {
+    const key = `${controllerType}:${controllerStyle}`;
+    let icon = glyphs.get(key);
+    if (!icon) {
+        icon = () => createElement(Glyph, { controllerType, controllerStyle });
+        glyphs.set(key, icon);
+    }
+    return icon;
+}
 
 export const steamGearIcon = memoLookup<Icon>('gear icon', () =>
     findModule((m: any) => m && typeof m.CloudSync === 'function' && typeof m.Settings === 'function')?.Settings ?? null,

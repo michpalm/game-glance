@@ -53,3 +53,4 @@ it('ignores settling while suspended, retries on resume, and cancels a pending s
   expect(ready).toHaveBeenCalledTimes(count);expect(f.footer.hasAttribute('data-gh-footer')).toBe(false);
  }finally{(f.window as any).requestAnimationFrame=oldFrame;(f.window as any).cancelAnimationFrame=oldCancel;}
 });
+it('marks the run across every group and the spacer, for one centred pill (Michael, 2026-12-15)',()=>{const f=nativeFooterFixture(),lease=acquireHomeFooter(f.root,()=>{});expect(f.groups.map(g=>g.getAttribute('data-gh-footer-run'))).toEqual(['first','middle','last']);expect(f.spacer.getAttribute('data-gh-footer-spacer')).toBe('true');lease.dispose();expect(f.groups[0].hasAttribute('data-gh-footer-run')).toBe(false);expect(f.spacer.hasAttribute('data-gh-footer-spacer')).toBe(false);});

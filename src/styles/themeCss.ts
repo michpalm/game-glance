@@ -8,7 +8,7 @@ import { DEFAULT_ACCENT, legibleAccent } from '../home/accent';
 import { CLOUD_COLOURS, CLOUD_DOT, CLOUD_GLYPH_URL } from '../home/cloud';
 import { ART_FILL_FILTER, EXPANDED_HEIGHT, EXPANDED_MASK, FIT_FADE, HeroFit, overFill, STANDARD_HERO_ASPECT } from '../home/heroFit';
 import type { PageShading } from '../home/pageShading';
-import { SIZE_FACTOR, defaultGrowth, homeCanvas } from '../home/scale';
+import { SHARP_SNAP, SIZE_FACTOR, defaultGrowth, homeCanvas } from '../home/scale';
 import { TITLE_SCALE_VAR } from '../home/titleSize';
 import { LOGO_BOX } from './logoBox';
 import { LAUNCH_ART_CLASS } from './launchArt';
@@ -246,6 +246,12 @@ export function pageType(role: TypeRole, unit: (n: number) => string, important 
     if (t.lineHeight) decls.push(`line-height: ${t.lineHeight}`);
     if (t.upper) decls.push('text-transform: uppercase');
     return decls.map((x) => `${x}${imp};`).join(' ');
+}
+
+/** `fit` (a CSS length) drawn at exactly 1px when within SHARP_SNAP px of it, else `fit`: home/scale homeCanvas's snap, in CSS. */
+export function snappedUnitCss(fit: string): string {
+    const inside = `clamp(0px, calc((${SHARP_SNAP}px - max(calc(${fit} - 1px), calc(1px - ${fit}))) * 1000000), 1px)`;
+    return `clamp(calc(1px - (1px - ${inside}) * 1000000), ${fit}, calc(1px + (1px - ${inside}) * 1000000))`;
 }
 
 /** The page's d unit (CSS px per handoff px) for a Big Picture window of `width` x `height` CSS px, as --gg-d: Home's scale (with its default growth). */
@@ -849,8 +855,8 @@ export function launchArtHostSelector({ header }: ThemeClasses): string | null {
  * The eyebrow/title block is shown only with the full-screen layout, where the logo was; otherwise (a renamed Steam
  * class) it stays hidden and Steam's logo is left alone, so the page never shows two titles.
  */
-/** Section 7: the in-game menu's ring on every action control, no glow or growth (tokens.focusRing). */
-const actionRing = important(focusRing('menu', d).replace(';transform:none', ''));
+/** Every action control's ring on its own edge, as Home's buttons (Michael, 2026-12-15), no glow or growth (tokens.focusRing 'edge'). */
+const actionRing = important(focusRing('edge', d).replace(';transform:none', ''));
 const actionFocused = `${actionRing} transform: none !important;`;
 const actionTransition = 'transition: transform 250ms, box-shadow 250ms !important;';
 
@@ -886,8 +892,12 @@ function restyleRules({ header, details, root, play, shared }: ThemeClasses, lay
         // Home's size factor (home/scale sizeFactor): smaller on a TV (TV_QUERY is isTvScreen's threshold).
         `:root { --gg-size: ${SIZE_FACTOR.handheld}; }`,
         `${TV_QUERY} { :root { --gg-size: ${SIZE_FACTOR.tv}; } }`,
-        `:root { --gg-d: calc(min(calc(100vw / ${PAGE_LAYOUT.canvas.wide}), calc(100vh / ${PAGE_LAYOUT.canvas.wideHeight})) * ${defaultGrowth(PAGE_LAYOUT.canvas.wideHeight)} * var(--gg-size)); }`,
-        `@media (max-aspect-ratio: 17/10) { :root { --gg-d: calc(min(calc(100vw / ${PAGE_LAYOUT.canvas.deck}), calc(100vh / ${PAGE_LAYOUT.canvas.deckHeight})) * ${defaultGrowth(PAGE_LAYOUT.canvas.deckHeight)} * var(--gg-size)); } }`,
+        `:root { --gg-d-fit: calc(min(calc(100vw / ${PAGE_LAYOUT.canvas.wide}), calc(100vh / ${PAGE_LAYOUT.canvas.wideHeight})) * ${defaultGrowth(PAGE_LAYOUT.canvas.wideHeight)} * var(--gg-size)); }`,
+        `@media (max-aspect-ratio: 17/10) { :root { --gg-d-fit: calc(min(calc(100vw / ${PAGE_LAYOUT.canvas.deck}), calc(100vh / ${PAGE_LAYOUT.canvas.deckHeight})) * ${defaultGrowth(PAGE_LAYOUT.canvas.deckHeight)} * var(--gg-size)); } }`,
+        // Drawn at exactly 1px when the fitted unit is within SHARP_SNAP of it, as Home's canvas (home/scale homeCanvas): the
+        // open's end frame is laid out with Home's unit, so a page at 0.996 (the PS5 TV) ended the open with a jump. CSS has
+        // no if: L is 1px inside the window and 0px outside it, and the clamp's bounds close on 1px only when L is 1px.
+        `:root { --gg-d: ${snappedUnitCss('var(--gg-d-fit)')}; }`,
         rule(inner, ` --gg-accent: var(--glance-accent); transition: --glance-accent ${ACCENT_MS}ms ease; `),
 
         // Side insets (28 handheld): Steam's Play row (2.8vw of its own) and everything placed by --gg-side move together,
@@ -1008,9 +1018,10 @@ function restyleRules({ header, details, root, play, shared }: ThemeClasses, lay
         // Under a mouse, a card lifts with the hover ring, as Home's feed cards do; a press still gives.
         `${HOVER} .gg-card-tap:hover { box-shadow: ${hoverRing(d(2))} !important; transform: translateY(${d(-2)}); }`,
         `${HOVER} .gg-card-tap:hover:active { transform: translateY(${d(-2)}) scale(0.98); }`,
-        // Selected with the controller (logic/cardNav, components/GameHero): Home's focused feed card, the menu's ring, a
-        // neutral shadow and a lift, in d units; off in mouse mode, as every focus look (the hover look is the mouse's).
-        `${NOT_MOUSE} .gg-card-nav.gg-card-focus, ${NOT_MOUSE} .gg-card-nav:focus { ${focusRing('lift', d).split(';').map((x) => (x.startsWith('transform') ? `${x};` : `${x} !important;`)).join(' ')} }`,
+        // Selected with the controller (logic/cardNav, components/GameHero): a tight white edge inside the card, as the
+        // page's buttons (focusRing 'edge'), with no lift, shadow or glow: a glow is for game art only (Michael, 2026-12-15).
+        // In d units; off in mouse mode, as every focus look (the hover look is the mouse's).
+        `${NOT_MOUSE} .gg-card-nav.gg-card-focus, ${NOT_MOUSE} .gg-card-nav:focus { ${`${focusRing('edge', d)};box-shadow:none`.split(';').map((x) => (x.startsWith('transform') ? `${x};` : `${x} !important;`)).join(' ')} }`,
         // Steam's page panel lies over the cards (a tap landed on it, on the Deck): the hero is lifted above it and takes
         // no touches itself, only the tappable cards do, so nothing of Steam's below is covered.
         `.gg-hero { z-index: 2; pointer-events: none; }`,

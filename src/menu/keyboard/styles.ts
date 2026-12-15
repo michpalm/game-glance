@@ -15,7 +15,7 @@ ${KEY}.gg-keyboard-space{flex:1 1 0}
 ${KEY}.gg-keyboard-small{font-size:13px}
 ${KEY}.gg-keyboard-send{background:var(--gg-accent);color:var(--gg-on-accent)}
 ${KEY}[aria-pressed=true]{background:rgba(255,255,255,.36);box-shadow:var(--gg-selected-edge)}
-:where(html:not([data-gg-mouse])) ${KEY}:is(.gpfocus,:focus-visible){${focusRing('menu')}}
+:where(html:not([data-gg-mouse])) ${KEY}:is(.gpfocus,:focus-visible){${focusRing('edge')}}
 :where(html:not([data-gg-mouse])) ${KEY}:is(.gpfocus,:focus-visible):not([aria-pressed=true]):not(.gg-keyboard-send){background:rgba(255,255,255,.28)}
 .gg-keyboard-hint{position:absolute;top:3px;right:5px;font-size:10px;font-weight:600;line-height:1;${labelText()}}
 .gg-keyboard-strip{height:24px;flex:none;margin-top:auto;display:flex;touch-action:none}

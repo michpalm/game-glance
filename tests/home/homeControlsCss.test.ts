@@ -37,4 +37,26 @@ describe('Search in the top bar', () => {
         expect(css).toContain('color:#fff!important');
         expect(css).toContain('outline:2px solid #fff');
     });
+    it('the footer is one centred pill: the spacer goes, the wrapper centres, the groups join into one shape (Michael, 2026-12-15)', async () => {
+        const controls = await import('../../src/home/homeControlsCss');
+        const css = controls.homeFooterCss;
+        // !important: Steam's own rule (two classes) ends the row at the right, and won on the PS5 without it.
+        expect(rule(css, '[data-gh-footer-wrapper=true]')).toContain('justify-content:center!important');
+        expect(rule(css, '[data-gh-footer-spacer=true]')).toContain('display:none');
+        expect(rule(css, '[data-gh-footer-side][data-gh-footer-run=first]')).toContain('border-top-right-radius:0');
+        expect(rule(css, '[data-gh-footer-side][data-gh-footer-run=middle]')).toContain('border-radius:0');
+        expect(rule(css, '[data-gh-footer-side][data-gh-footer-run=last]')).toContain('border-top-left-radius:0');
+        // One frosted glass under the whole pill, not one per group (Michael, 2026-12-15: the blur showed seams between groups).
+        const pill = rule(css, '[data-gh-footer-wrapper=true]:has(>[data-gh-footer-run])');
+        expect(pill).toContain('backdrop-filter');
+        expect(pill).toContain('width:fit-content');
+        expect(pill).toContain('margin:0 auto');
+        const joined = rule(css, '[data-gh-footer-side][data-gh-footer-run]');
+        expect(joined).toContain('backdrop-filter:none');
+        expect(joined).toContain('background:transparent');
+        expect(joined).toContain('border:0');
+        // The spacer's flex-grow is never overridden: the footer is found by it (homeControlsDom.discover).
+        expect(css).not.toMatch(/data-gh-footer-spacer=true\][^{]*\{[^}]*flex/);
+        expect(css).not.toContain('data-gh-footer-edge');
+    });
 });

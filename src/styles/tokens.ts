@@ -53,10 +53,11 @@ export function glassSurface(level: 'glass' | 'strong' | 'solid' = 'glass'): str
 }
 export const artFill = (dim = false) => `filter:var(--gg-art-fill${dim ? '-dim' : ''})`;
 /** The in-game menu's ring follows the control's shape: outside a card, just inside a slice. It sets no fill or shadow, so a selected item keeps its mark.
+ * 'edge' (Home's and the page's buttons, Michael 2026-12-15): the same ring on the button's own edge, as a slice's, so no gap shows outside it.
  * Section 7: 'lift' raises a feed or info card 4 units, 'level' keeps a capsule in its row; both add a neutral shadow, never the accent.
  * `u` writes the surface's unit (the page's d units, so its ring is Home's 2 canvas px at the hand-over). */
-export const focusRing = (kind: 'compact' | 'card' | 'menu' | 'slice' | 'lift' | 'level' = 'compact', u: (n: number) => string = (n) => `${n}px`) => {
-    if (kind === 'menu' || kind === 'slice') return `outline:${u(2)} solid #fff;outline-offset:${u(kind === 'menu' ? 2 : -2)};transform:none`;
+export const focusRing = (kind: 'compact' | 'card' | 'menu' | 'slice' | 'edge' | 'lift' | 'level' = 'compact', u: (n: number) => string = (n) => `${n}px`) => {
+    if (kind === 'menu' || kind === 'slice' || kind === 'edge') return `outline:${u(2)} solid #fff;outline-offset:${u(kind === 'menu' ? 2 : -2)};transform:none`;
     if (kind === 'lift' || kind === 'level') return `outline:${u(2)} solid #fff;outline-offset:${u(2)};box-shadow:0 ${u(14)} ${u(28)} ${u(-12)} rgba(0,0,0,.75);transform:${kind === 'lift' ? `translateY(${u(-4)})` : 'none'}`;
     return `outline:2px solid rgba(255,255,255,.9);outline-offset:1px;border-color:var(--gg-edge-active);box-shadow:var(--gg-focus-shadow);background:var(--gg-glass-strong);transform:${kind === 'compact' ? 'scale(1.04)' : `translateY(${unit(-4)})`}`;
 };
