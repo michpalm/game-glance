@@ -1,8 +1,8 @@
-import { fetchNoCors } from '@decky/api';
 import { cleanTitle } from '../../logic/names';
 import { HltbTimes } from '../../logic/progress';
 import { HLTBGameStats } from '../../vendor/hltb-for-deck/hooks/GameInfoData';
-import { fetchHltbGameStats } from '../../vendor/hltb-for-deck/hooks/HltbApi';
+import { fetchHltbGameLookup, HLTB_NO_MATCH } from '../../vendor/hltb-for-deck/hooks/HltbApi';
+export { HLTB_NO_MATCH };
 import { attempt } from '../attempt';
 import { Cache, cache, Overrides, overrides, TTL } from '../cache';
 
@@ -19,8 +19,13 @@ export interface HltbGame {
 }
 
 export interface HltbDeps {
-    fetchStats(name: string, appId?: number, hltbGameId?: number): Promise<HLTBGameStats | null>;
-    isReachable(): Promise<boolean>;
+    /**
+     * The game's stats; HLTB_NO_MATCH when HowLongToBeat's search answered and had nothing for the name; null when the
+     * search failed (no answer, a refused token, a page that did not load), which is never cached as "no match" (#114).
+     */
+    fetchStats(name: string, appId?: number, hltbGameId?: number): Promise<HLTBGameStats | typeof HLTB_NO_MATCH | null>;
+    /** Kept for callers that pass it; the lookup no longer needs it (a failed search is never taken for "no match"). */
+    isReachable?(): Promise<boolean>;
     cache: Cache;
     overrides: Pick<Overrides, 'get'>;
     now?: () => number;
@@ -71,7 +76,9 @@ export function hltbCacheKey(appId: number, overrideId: number | null): string {
 export type PrefetchOutcome = { status: HltbResult['status']; fetched: boolean };
 
 type Found = Extract<HltbResult, { status: 'found' }>;
-type Stored = HltbResult & { fetchedAt?: number }; // fetchedAt: when found times or "no match" were fetched (missing in old entries)
+// fetchedAt: when found times or "no match" were fetched (missing in old entries). sure: a "no match" HowLongToBeat's search
+// itself answered; one cached before #114 has none and may have been a failed search, so it is looked up again.
+type Stored = HltbResult & { fetchedAt?: number; sure?: true };
 
 /** The cached times a refresh keeps if it fails: only found ones ("no match" has none to keep). */
 function foundOrNull(stored: Stored | null): Found | null {
@@ -79,7 +86,7 @@ function foundOrNull(stored: Stored | null): Found | null {
 }
 
 function strip(stored: Stored): HltbResult {
-    const { fetchedAt: _fetchedAt, ...result } = stored;
+    const { fetchedAt: _fetchedAt, sure: _sure, ...result } = stored;
     return result as HltbResult;
 }
 
@@ -99,7 +106,7 @@ export function createHltbLookup(deps: HltbDeps) {
         const overrideId = await attempt('override read', () => deps.overrides.get(game.appId), null);
         const key = hltbCacheKey(game.appId, overrideId);
         const cached = await attempt('cache read', () => deps.cache.get<Stored>(key), null);
-        const usable = cached && (cached.status === 'found' || cached.status === 'notFound') ? cached : null;
+        const usable = cached && (cached.status === 'found' || (cached.status === 'notFound' && cached.sure === true)) ? cached : null;
         const age = usable ? now() - (usable.fetchedAt ?? 0) : 0;
         const stale = usable !== null && age >= (usable.status === 'found' ? TTL.hltbRefresh : TTL.hltbRecheck);
         return { overrideId, key, cached: usable, stale };
@@ -113,31 +120,32 @@ export function createHltbLookup(deps: HltbDeps) {
     }
 
     async function fetchSearch(game: HltbGame, overrideId: number | null, key: string, previous: Found | null): Promise<HltbResult> {
+        // A failed search caches nothing, so a game's cached times stay ("unavailable" here, as an unreachable site was).
+        const failed: HltbResult = { status: 'unavailable' };
         const steamAppId = game.isShortcut ? undefined : game.appId;
-        let stats: HLTBGameStats | null;
+        // Steam may not have given the title yet: searching for nothing would find nothing (#114).
+        if (overrideId === null && game.name.trim() === '') return failed;
+        let stats: HLTBGameStats | typeof HLTB_NO_MATCH | null;
         if (overrideId !== null) {
             stats = await deps.fetchStats(game.name, steamAppId, overrideId);
         } else {
             stats = await deps.fetchStats(game.name, steamAppId);
             const cleaned = cleanTitle(game.name);
-            if (!stats && cleaned !== game.name) {
+            if (stats === HLTB_NO_MATCH && cleaned !== game.name) {
                 stats = await deps.fetchStats(cleaned, steamAppId);
             }
         }
 
-        if (stats) {
+        if (stats && stats !== HLTB_NO_MATCH) {
             const found = toFound(stats);
             await attempt('cache write', () => deps.cache.put<Stored>(key, { ...found, fetchedAt: now() }, TTL.hltbFound), undefined);
             return found;
         }
-        const reachable = await withTimeout(deps.isReachable(), limit, false);
-        if (previous) return reachable ? previous : { status: 'unavailable' }; // keep the old times either way
-        if (reachable) {
-            const notFound: HltbResult = overrideId !== null ? { status: 'notFound', overrideId } : { status: 'notFound' };
-            await attempt('cache write', () => deps.cache.put<Stored>(key, { ...notFound, fetchedAt: now() }, TTL.hltbNotFound), undefined);
-            return notFound;
-        }
-        return { status: 'unavailable' };
+        if (stats !== HLTB_NO_MATCH) return failed;
+        if (previous) return previous; // keep the old times
+        const notFound: HltbResult = overrideId !== null ? { status: 'notFound', overrideId } : { status: 'notFound' };
+        await attempt('cache write', () => deps.cache.put<Stored>(key, { ...notFound, fetchedAt: now(), sure: true }, TTL.hltbNotFound), undefined);
+        return notFound;
     }
 
     /** One fetch per game at a time, however many pages or prefetches ask for it. */
@@ -181,18 +189,8 @@ export function createHltbLookup(deps: HltbDeps) {
     return Object.assign(lookup, { prefetch, cachedOnly });
 }
 
-async function isHltbReachable(): Promise<boolean> {
-    try {
-        const response = await fetchNoCors('https://howlongtobeat.com/', { method: 'GET' });
-        return response.status > 0 && response.status < 500;
-    } catch {
-        return false;
-    }
-}
-
 export const lookupHltb = createHltbLookup({
-    fetchStats: fetchHltbGameStats,
-    isReachable: isHltbReachable,
+    fetchStats: fetchHltbGameLookup,
     cache,
     overrides,
 });
