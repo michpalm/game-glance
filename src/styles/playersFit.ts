@@ -57,30 +57,64 @@ export function playersLimit(root: HTMLElement): number | null {
 export function observePlayersPlacement(holder: HTMLElement, root: HTMLElement, limitOf: () => number | null = () => playersLimit(root)): () => void {
     const view = holder.ownerDocument.defaultView as (Window & typeof globalThis) | null;
     let stopped = false;
+    let frame: number | undefined;
+    let lastSig = '';
     const measure = () => {
         if (stopped) return;
         const pill = holder.querySelector<HTMLElement>('[data-players-pill]');
         const family = holder.querySelector<HTMLElement>('.gg-family, .gh-family, .gh-x-family');
-        // Writes only what changed: each write is a mutation the observers below would see again.
-        const width = `${family ? family.offsetWidth : 0}px`; // layout px: Home's canvas is scaled
-        if (holder.style.getPropertyValue('--gg-family-w') !== width) holder.style.setProperty('--gg-family-w', width);
-        if (!pill) { if (holder.dataset.players !== undefined) delete holder.dataset.players; return; }
+        const familyW = family ? family.offsetWidth : 0; // layout px: Home's canvas is scaled
+        const width = `${familyW}px`;
+        if (!pill) {
+            lastSig = '';
+            if (holder.style.getPropertyValue('--gg-family-w') !== width) holder.style.setProperty('--gg-family-w', width);
+            if (holder.dataset.players !== undefined) delete holder.dataset.players;
+            return;
+        }
+        const prevFamilyW = holder.style.getPropertyValue('--gg-family-w');
         const was = holder.dataset.players;
-        if (was !== undefined) delete holder.dataset.players; // measured where the row puts it
-        const next = playersPlacement({ pillLeft: pill.getBoundingClientRect().left, limit: limitOf() });
-        holder.dataset.players = next;
+        const holderRect = holder.getBoundingClientRect();
+        const pillRect = pill.getBoundingClientRect();
+        const limit = limitOf();
+        const sig = `${was ?? ''}|${width}|${Math.round(holderRect.left)}|${Math.round(holderRect.right)}|${Math.round(pillRect.left)}|${Math.round(pillRect.width)}|${limit === null ? 'null' : Math.round(limit)}|${pill.textContent ?? ''}`;
+        if (sig === lastSig && prevFamilyW === width) return;
+        if (prevFamilyW !== width) holder.style.setProperty('--gg-family-w', width);
+        // Only temporarily clear `data-players` when the pill is currently placed above (or when family width just changed
+        // its row position): when already in the row, `pillRect.left` is already its exact row position, avoiding redundant
+        // attribute churn and forced reflows.
+        let pillLeft = pillRect.left;
+        if (was === 'above' || prevFamilyW !== width) {
+            if (was === 'above') delete holder.dataset.players;
+            pillLeft = pill.getBoundingClientRect().left;
+        }
+        const next = playersPlacement({ pillLeft, limit });
+        if (holder.dataset.players !== next) holder.dataset.players = next;
+        const finalPillRect = next === was ? pillRect : pill.getBoundingClientRect();
+        lastSig = `${next}|${width}|${Math.round(holderRect.left)}|${Math.round(holderRect.right)}|${Math.round(finalPillRect.left)}|${Math.round(finalPillRect.width)}|${limit === null ? 'null' : Math.round(limit)}|${pill.textContent ?? ''}`;
+    };
+    const schedule = () => {
+        if (stopped || frame !== undefined) return;
+        if (view?.requestAnimationFrame) {
+            frame = view.requestAnimationFrame(() => {
+                frame = undefined;
+                measure();
+            });
+        } else {
+            measure();
+        }
     };
     const Resize = view?.ResizeObserver;
-    const resize = Resize ? new Resize(() => measure()) : undefined;
+    const resize = Resize ? new Resize(schedule) : undefined;
     for (const el of [holder, ...holder.children, ...root.querySelectorAll('.gg-cards, .gg-clean-info')]) resize?.observe(el);
     const Mutation = view?.MutationObserver;
     // Attribute records are ignored even if delivered (measure writes the holder's attributes; some DOMs report them anyway).
-    const text = Mutation ? new Mutation((records) => { if (records.some((r) => r.type !== 'attributes')) measure(); }) : undefined;
+    const text = Mutation ? new Mutation((records) => { if (records.some((r) => r.type !== 'attributes')) schedule(); }) : undefined;
     // The pills coming and going, and the count's text: never attributes (measure writes those).
     text?.observe(holder, { childList: true, subtree: true, characterData: true, attributes: false });
     measure();
     return () => {
         stopped = true;
+        if (frame !== undefined) view?.cancelAnimationFrame(frame);
         resize?.disconnect();
         text?.disconnect();
         delete holder.dataset.players;

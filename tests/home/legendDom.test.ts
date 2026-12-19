@@ -19,7 +19,7 @@ function fixture() {
         requestAnimationFrame: (callback: () => void) => setTimeout(callback, 0),
         cancelAnimationFrame: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
     });
-    return { root, footer, parent, setHeight: (next: number) => { height = next; } };
+    return { root, footer, parent, window, setHeight: (next: number) => { height = next; } };
 }
 const flush = async () => { await Promise.resolve(); await vi.advanceTimersByTimeAsync(0); };
 
@@ -38,4 +38,32 @@ it('recovers when Home initially mounts while the menu has removed the footer', 
     const f = fixture(), changed = vi.fn(); f.footer.remove();
     const stop = watchLegendHeight(f.root, changed); expect(changed).not.toHaveBeenCalled();
     f.parent.append(f.footer); await flush(); expect(changed).toHaveBeenCalledWith(42); stop();
+});
+it('ignores DOM mutations inside Home root so game switches do not trigger footer scans', async () => {
+    const f = fixture(), changed = vi.fn();
+    let deliver: ((records: Array<{ target: Node }>) => void) | null = null;
+    class FakeMutationObserver {
+        constructor(cb: (records: Array<{ target: Node }>) => void) { deliver = cb; }
+        observe() {}
+        disconnect() {}
+    }
+    const fakeView = new Proxy(f.window, {
+        get(target, prop, receiver) {
+            if (prop === 'MutationObserver') return FakeMutationObserver;
+            return Reflect.get(target, prop, receiver);
+        },
+    });
+    Object.defineProperty(f.root.ownerDocument, 'defaultView', { value: fakeView, configurable: true });
+    const stop = watchLegendHeight(f.root, changed);
+    expect(changed).toHaveBeenCalledTimes(1);
+    const parentRectSpy = vi.spyOn(f.parent, 'getBoundingClientRect');
+    const child = f.root.ownerDocument.createElement('div');
+    f.root.appendChild(child);
+    deliver!([{ target: f.root }, { target: child }]);
+    await flush();
+    expect(parentRectSpy).not.toHaveBeenCalled();
+    deliver!([{ target: f.parent }]);
+    await flush();
+    expect(parentRectSpy).toHaveBeenCalled();
+    stop();
 });

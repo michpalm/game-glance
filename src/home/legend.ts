@@ -75,7 +75,11 @@ export function watchLegendHeight(root: HTMLElement, changed: (height: number) =
         frame = view.requestAnimationFrame(() => { frame = undefined; measure(); });
     };
     const resize = view?.ResizeObserver ? new view.ResizeObserver(schedule) : undefined;
-    const mutation = view?.MutationObserver ? new view.MutationObserver(schedule) : undefined;
+    // Steam's footer lives outside Home (`findLegend` skips `root`'s subtree), so ignore Home's own DOM churn.
+    const mutation = view?.MutationObserver ? new view.MutationObserver((records) => {
+        if (records.every((r) => root.contains(r.target))) return;
+        schedule();
+    }) : undefined;
     mutation?.observe(doc.body, { subtree: true, childList: true });
     view?.addEventListener('resize', schedule);
     measure();

@@ -271,10 +271,33 @@ export interface ArtWarmDeps {
  * opened, already has its art: Home shows it at once and the open transition morphs over it (only the games either side of
  * the selection were ready before).
  */
+/** Quiet period after a game switch before background warm-up resumes, so active browsing keeps priority. */
+export const NAV_QUIET_MS = 1000;
+let lastNavAt = 0;
+
+/** Records a user navigation step on Home so background warm-up yields while browsing. */
+export function noteHomeNav(now = Date.now()): void {
+    lastNavAt = now;
+}
+
+/** Yields while Home was navigated within `quietMs`; returns immediately when idle or cancelled. */
+export async function waitNavQuiet(isCancelled: () => boolean, sleep: (ms: number) => Promise<void>, quietMs = NAV_QUIET_MS, now = Date.now): Promise<void> {
+    while (!isCancelled()) {
+        const rem = quietMs - (now() - lastNavAt);
+        if (rem <= 0) return;
+        await sleep(Math.min(rem, 250));
+    }
+}
+
 export async function warmArt(ids: number[], deps: ArtWarmDeps, isCancelled: () => boolean): Promise<void> {
-    for (const id of ids) {
+    for (let idx = 0; idx < ids.length; idx++) {
+        const id = ids[idx];
         if (isCancelled()) return;
         if (deps.has(id)) continue;
+        if (idx > 0) {
+            await waitNavQuiet(isCancelled, deps.sleep);
+            if (isCancelled()) return;
+        }
         await deps.resolve(id);
         if (isCancelled()) return;
         await deps.sleep(ART_WARM_GAP_MS);
@@ -294,6 +317,7 @@ export function resetWarmup() {
     hltbMemo.clear();
     descriptionMemo.clear();
     detailsTried.clear();
+    lastNavAt = 0;
 }
 
 export interface DetailsWarmDeps {

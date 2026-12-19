@@ -67,6 +67,12 @@ export const CAP_HALO = '0 0 0 1px rgba(255,255,255,.6), 0 0 22px 2px rgba(255,2
 export const CAP_REFLECTION = 'below 6px linear-gradient(to bottom, transparent 62%, rgba(255,255,255,.35))';
 export const FEED_DIM = { rest: 0, sheet: 0.25 } as const;
 export const HOME_GLASS = ['.gh-chip', '.gh-btn', '.gh-store-choice', '.gh-store-face', '.gh-family', '.gh-players', '.gh-lib-body', '.gh-card', '.gh-cal-day'];
+/**
+ * Non-glass blocks inside `.gh-safe` that fade in alongside `HOME_GLASS` on the way back to Home (`gh-return-in`).
+ * Listing these explicitly avoids keeping a nested `:has()` / `:not(:has())` rule in Home's live stylesheet, which
+ * otherwise forces Chromium to run `:has()` invalidation checks across `.gh-safe` on every D-pad navigation step.
+ */
+export const HOME_RETURN_PARTS = ['.gh-sheet-toggle', '.gh-title-slot', '.gh-eyebrow', '.gh-cap:not(.gh-cap-lib)', '.gh-tabs', '.gh-feed-row-title', '.gh-feed-empty'];
 /** Hover looks apply only in mouse mode (mouseMode). */
 const HOVER = `html[${MOUSE_ATTR}]`;
 /** Section 7: the one frost (tokens.frostSurface) with Home's hairline edge. */
@@ -237,8 +243,10 @@ function clampedShift(logicalHeight: number, legendReserve: number): number {
  * The status bar's rules (clock, battery, connection and your online dot): Spotlight Home's, and the game page's own copy of the
  * bar (components/GameStatusBar), drawn on the same scaled canvas so both look and sit alike.
  */
+let cachedStatusRules: string[] | null = null;
 export function statusRules(): string[] {
-    return [
+    if (cachedStatusRules !== null) return cachedStatusRules;
+    cachedStatusRules = [
 
         // The status pill contains the clock, battery, connection and presence indicator. It fades out while
         // focus is in Steam's own top bar (`.gh-status-away`, set by SpotlightHome).
@@ -262,6 +270,7 @@ export function statusRules(): string[] {
         rule('.gh-status-low', `color: ${CLOUD_COLOURS.bad}`),
         rule('.gh-status-offline svg', 'opacity: .6'),
     ];
+    return cachedStatusRules;
 }
 
 /** The status bar's CSS on its own, for the game page. */
@@ -334,8 +343,10 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // only under the feed sheet.
         rule('.gh-scrim', 'position: absolute; inset: 0; pointer-events: none'),
         // The feed sheet up: the hero frosted (Michael, 2026-11-19: the full backdrop under the tabs was too busy). A fixed
-        // blur faded in with the sheet (opacity is cheap to animate; the blur radius is not), under the dim.
-        rule('.gh-scrim-frost', `backdrop-filter: blur(24px); opacity: var(--gh-frost); transition: opacity ${SHEET_MS}ms ${SHEET_EASE}`),
+        // blur faded in with the sheet (opacity is cheap to animate; the blur radius is not), under the dim. Kept
+        // `visibility: hidden` at rest so Chromium skips full-screen 24 px backdrop compositing while the sheet is down.
+        rule('.gh-scrim-frost', `backdrop-filter: blur(24px); opacity: var(--gh-frost); visibility: hidden; transition: opacity ${SHEET_MS}ms ${SHEET_EASE}, visibility 0s linear ${SHEET_MS}ms`),
+        rule('.gh-sheet-up .gh-scrim-frost', `visibility: visible; transition: opacity ${SHEET_MS}ms ${SHEET_EASE}, visibility 0s`),
         rule('.gh-scrim-dim', `background: rgba(${SCRIM},var(--gh-dim)); transition: background ${SHEET_MS}ms`),
         // The page shading is for Home at rest and the game page: with the feed sheet up it fades out with the frost coming
         // in (Michael, 2026-11-19), and comes back while a game opens so the page arrives with its own shading.
@@ -555,7 +566,7 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
         // A cancelled open (B during the opening animation) uses the same fade. Reopening ends this ownership
         // immediately, even while the return marker is retained, so its important animation cannot override the morph.
         `@keyframes gh-return-in { from { opacity: 0; } }`,
-        rule(`.gh-root:is(.gh-back, [${RETURN_ATTR}]):not(.gh-bridge):not([data-gh-opening]):not([data-gh-closing]) .gh-safe :is(${HOME_GLASS.join(', ')}), .gh-root:is(.gh-back, [${RETURN_ATTR}]):not(.gh-bridge):not([data-gh-opening]):not([data-gh-closing]) :is(.gh-safe, .gh-safe :has(${HOME_GLASS.join(', ')})) > :not(:has(${HOME_GLASS.join(', ')})):not(${HOME_GLASS.join(', ')})`,
+        rule(`.gh-root:is(.gh-back, [${RETURN_ATTR}]):not(.gh-bridge):not([data-gh-opening]):not([data-gh-closing]) .gh-safe :is(${HOME_GLASS.join(', ')}), .gh-root:is(.gh-back, [${RETURN_ATTR}]):not(.gh-bridge):not([data-gh-opening]):not([data-gh-closing]) .gh-safe :is(${HOME_RETURN_PARTS.join(', ')})`,
             `animation: gh-return-in ${RETURN_TIMINGS.fade}ms ease backwards`),
         rule('.gh-recents-snap .gh-cap', `transition: left ${SETTLE_WIDEN_MS}ms ${SLIDE_EASE}, width ${SETTLE_WIDEN_MS}ms ${SLIDE_EASE}, opacity ${CAP_STATE_MS}ms, filter ${CAP_STATE_MS}ms`),
         rule('.gh-recents-snap .gh-cap.gh-cap-sel', `transition: left ${SETTLE_WIDEN_MS}ms ${SLIDE_EASE}, width ${SETTLE_WIDEN_MS}ms ${SLIDE_EASE}, opacity ${CAP_STATE_MS}ms`),
@@ -600,14 +611,14 @@ export function homeCss(cardScale: number = CARD_SCALE_HANDHELD): string {
             vertical-align: 1px; color: ${FRIEND_COLOURS.none}; transition: color 200ms`),
         // Someone connected (online, away or in game): Steam's in-game green, never the game accent.
         rule('.gh-tab-count.gh-tab-count-on', `color: ${FRIEND_COLOURS.online}`),
-        // Cards (top 756, 260 tall, gap 14); hidden until the sheet is up. Left, width and the art url are inline.
-        rule('.gh-feed', `position: absolute; left: var(--gh-row, ${SIDE_INSET.handheld - ROW_OFFSET}px); right: 0; top: calc(756px - var(--gh-top)); margin: 0; padding: 0; opacity: 0; pointer-events: none; transition: opacity 400ms`),
+        // Cards (top 756, 260 tall, gap 14); hidden until the sheet is up (`visibility: hidden` skips off-screen card blur).
+        rule('.gh-feed', `position: absolute; left: var(--gh-row, ${SIDE_INSET.handheld - ROW_OFFSET}px); right: 0; top: calc(756px - var(--gh-top)); margin: 0; padding: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 400ms, visibility 0s linear 400ms`),
         // One or two card rows (feedLayout.feedRows; heights inline), each with its own track and scroll; the second row's
         // small header sits just above it.
         rule('.gh-feed-row', 'position: absolute; left: 0; right: 0; margin: 0; padding: 0'),
         rule('.gh-feed-row-title', `position: absolute; left: 0; height: ${FEED_ROW2_HEADER}px; margin: 0; padding: 0; display: flex; align-items: flex-start;
             font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; line-height: 1.2; ${labelText()}`),
-        rule('.gh-page-up .gh-feed', 'opacity: 1; pointer-events: auto'),
+        rule('.gh-page-up .gh-feed', 'opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 400ms, visibility 0s'),
         rule('.gh-feed-track', `position: absolute; inset: 0; margin: 0; padding: 0; transition: transform ${FEED_SCROLL}`),
         rule('.gh-feed-track.gh-feed-drag', 'transition: none'),
         rule('.gh-feed-empty', `position: absolute; left: 0; top: 0; height: 260px; display: flex; align-items: center; font-size: 16px; font-weight: 700; letter-spacing: .02em; ${labelText()}`),

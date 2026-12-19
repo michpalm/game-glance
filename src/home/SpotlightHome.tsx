@@ -47,6 +47,7 @@ import { useFamilyCopies } from '../hooks/useFamilyCopies';
 import { PLAYERS_HOME_MAX_AGE_MS } from '../data/playerCount';
 import { usePlayerCount } from '../data/usePlayerCount';
 import { homePlayersLimit } from './openHome';
+import { noteHomeNav } from './warmup';
 import { loadStoreVersions, peekStoreVersions } from '../data/storeVersions';
 import { useAsync } from '../hooks/useAsync';
 import { GameStatusBar } from '../components/GameStatusBar';
@@ -576,6 +577,14 @@ export function SpotlightHome() {
         return keepSteamFocus(rootRef.current, RETURN_TIMINGS.hold);
     }, [contentUp, restore]);
 
+    // Record user navigation steps so background warm-up yields while actively browsing games.
+    const prevRecentIndex = useRef(recentIndex);
+    useEffect(() => {
+        if (prevRecentIndex.current !== recentIndex) {
+            prevRecentIndex.current = recentIndex;
+            noteHomeNav();
+        }
+    }, [recentIndex]);
     // The way back's glide (spec docs/superpowers/specs/2026-11-12-page-return-glide-design.md): on the content's first
     // frame, before it paints, Home starts at the page's places and glides to rest; any other case is the plain fade.
     const glideFrom = useRef<{ index: number; sheet: boolean } | null>(null);
@@ -618,7 +627,7 @@ export function SpotlightHome() {
     }, [back]);
 
     return (
-        <div ref={rootRef} className={`gh-root${back ? ' gh-back' : ''}${overFill(heroFit) ? ' gh-fit' : ''}${heroFit === 'expanded' ? ' gh-expanded' : ''}${pageShading === 'none' ? ' gh-shade-none' : ''}${coverShape === 'square' ? ' gh-square' : ''}`} onPointerDown={onRootPointerDown} onPointerUp={onRootPointerUp} onPointerCancel={onRootPointerCancel} onWheel={onRootWheel} style={{ [TITLE_SCALE_VAR]: titleK, [COVER_ROUND_VAR]: coverRound(coverCorners), '--glance-accent': accent, '--glance-accent-text': legibleAccent(accent), '--gh-dim': sheetUp ? FEED_DIM.sheet : FEED_DIM.rest, '--gh-frost': sheetUp ? 1 : 0, '--gh-side': `${side}px`, '--gh-row': `${rowInset(side, tv)}px`, '--gh-pill': `${pillInset(tv)}px`, '--gh-bottom': `${legend}px`, '--gh-shift': `${stack.shift}px`, '--gh-raise': `${FEED_SHEET.raise + raiseDelta}px`, ...giveWayVars(give) } as CSSProperties}>
+        <div ref={rootRef} className={`gh-root${back ? ' gh-back' : ''}${sheetUp ? ' gh-sheet-up' : ''}${overFill(heroFit) ? ' gh-fit' : ''}${heroFit === 'expanded' ? ' gh-expanded' : ''}${pageShading === 'none' ? ' gh-shade-none' : ''}${coverShape === 'square' ? ' gh-square' : ''}`} onPointerDown={onRootPointerDown} onPointerUp={onRootPointerUp} onPointerCancel={onRootPointerCancel} onWheel={onRootWheel} style={{ [TITLE_SCALE_VAR]: titleK, [COVER_ROUND_VAR]: coverRound(coverCorners), '--glance-accent': accent, '--glance-accent-text': legibleAccent(accent), '--gh-dim': sheetUp ? FEED_DIM.sheet : FEED_DIM.rest, '--gh-frost': sheetUp ? 1 : 0, '--gh-side': `${side}px`, '--gh-row': `${rowInset(side, tv)}px`, '--gh-pill': `${pillInset(tv)}px`, '--gh-bottom': `${legend}px`, '--gh-shift': `${stack.shift}px`, '--gh-raise': `${FEED_SHEET.raise + raiseDelta}px`, ...giveWayVars(give) } as CSSProperties}>
             <style>{css}</style>
             {enterOff && <style>{enterOff}</style>}
             {/* No game until the restore is applied (Home back on B): the first game's art would flash before the selected one's. */}

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoAchievements, noteDetails, resetDetailsMemo, seedAchievements, setAchievementSink } from '../../src/home/detailsMemo';
 import {
-    ART_WARM_GAP_MS, DESCRIPTION_MEMO_MAX, DESCRIPTION_WARM_DELAY_MS, forgetHltb, warmArt, warmDescriptions, knownDescription, HLTB_WARM_DELAY_MS, peekDescription, peekHltb, rememberDescription, rememberHltb, resetWarmup, warmAchievements,
-    warmHltb, warmOrder, warmProton, PROTON_WARM_DELAY_MS, ProtonWarmDeps,
+    ART_WARM_GAP_MS, DESCRIPTION_MEMO_MAX, DESCRIPTION_WARM_DELAY_MS, forgetHltb, NAV_QUIET_MS, noteHomeNav, warmArt, warmDescriptions, knownDescription, HLTB_WARM_DELAY_MS, peekDescription, peekHltb, rememberDescription, rememberHltb, resetWarmup, warmAchievements,
+    warmHltb, warmOrder, warmProton, PROTON_WARM_DELAY_MS, ProtonWarmDeps, waitNavQuiet,
 } from '../../src/home/warmup';
 import type { ProtonResult } from '../../src/data/protondb';
 import type { PlayerCount } from '../../src/data/playerCount';
@@ -360,5 +360,39 @@ describe('warmPlayers', () => {
         const d = deps();
         await warmPlayers([1, 2], d, () => true);
         expect(d.readCached).not.toHaveBeenCalled();
+    });
+});
+
+describe('warmArt navigation yielding', () => {
+    it('yields background items while Home is actively navigating and runs without delay when idle', async () => {
+        let now = 10_000;
+        const sleeps: number[] = [];
+        const sleep = vi.fn(async (ms: number) => {
+            sleeps.push(ms);
+            now += ms;
+        });
+        // Idle: waitNavQuiet returns immediately without sleeping.
+        await waitNavQuiet(() => false, sleep, NAV_QUIET_MS, () => now);
+        expect(sleeps).toEqual([]);
+
+        // Active navigation: yields until NAV_QUIET_MS has elapsed since noteHomeNav().
+        noteHomeNav(now);
+        await waitNavQuiet(() => false, sleep, NAV_QUIET_MS, () => now);
+        expect(sleeps.reduce((a, b) => a + b, 0)).toBe(NAV_QUIET_MS);
+
+        // warmArt still resolves index 0 immediately and only waits before subsequent items.
+        const resolved: number[] = [];
+        const artSleeps: number[] = [];
+        noteHomeNav(Date.now());
+        await warmArt([1, 2], {
+            has: () => false,
+            resolve: async (id) => { resolved.push(id); },
+            sleep: async (ms) => {
+                artSleeps.push(ms);
+                if (resolved.length === 1) resetWarmup(); // simulate quiet elapsed
+            },
+        }, () => false);
+        expect(resolved).toEqual([1, 2]);
+        expect(artSleeps).toContain(ART_WARM_GAP_MS);
     });
 });

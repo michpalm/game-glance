@@ -650,6 +650,11 @@ describe('lineMeasure', () => {
         expect(made[0].removed).toBe(true);
         expect(lines('caption', 10)).toBeCloseTo(14, 6);
         expect(made[1].style.fontWeight).toBe('400');
+        // A second lineMeasure() on the same document reuses the cached heights without inserting measurement nodes again.
+        const linesAgain = lineMeasure(root as unknown as Element);
+        expect(linesAgain('label', 8.75)).toBeCloseTo(8.75 * 1.43, 6);
+        expect(linesAgain('caption', 10)).toBeCloseTo(14, 6);
+        expect(made).toHaveLength(2);
     });
     it('nothing measurable: 0, so pageTargets keeps its constants', () => {
         expect(lineMeasure({ ownerDocument: null } as unknown as Element)('label', 9)).toBe(0);

@@ -47,7 +47,7 @@ import { pageHidden } from './pageVisible';
 import { knownAchievementFacts, memoPlaytime, noteDetails, spaceRequiredOf, withKnownAchievements } from './detailsMemo';
 import { neighbourIds } from './heroLayers';
 import { useWarmup, useWarmVersion } from './useWarmup';
-import { forgetHltb, peekDescription, peekHltb, rememberDescription, rememberHltb } from './warmup';
+import { forgetHltb, peekDescription, peekHltb, rememberDescription, rememberHltb, waitNavQuiet } from './warmup';
 import { HERO_PRELOAD_RADIUS } from './motion';
 
 export interface HomeGame extends RecentGame {
@@ -418,6 +418,8 @@ function useAccentWarmup(ids: number[], neighbours: number[]) {
             (async () => {
                 for (let i = 0; i < ids.length && active; i += CARD_ACCENT_BATCH) {
                     if (pageHidden()) return;
+                    await waitNavQuiet(() => !active, (ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+                    if (!active || pageHidden()) return;
                     await fillMissing(ids.slice(i, i + CARD_ACCENT_BATCH), accentMemo, lookup, CARD_ACCENT_BATCH, DEFAULT_ACCENT);
                 }
             })().catch((error) => console.warn(`${LOG_PREFIX} Home: accent warm-up failed`, error));
