@@ -72,6 +72,31 @@ describe('observePlayersPlacement', () => {
         expect(f.holder.dataset.players).toBe('above');
         stop();
     });
+    it('coalesces repeated ResizeObserver callbacks into one rAF and skips redundant attribute rewrites when unchanged', () => {
+        const f = fixture('20,663 playing');
+        const frames: Array<() => void> = [];
+        Object.assign(f.window, {
+            requestAnimationFrame: (cb: () => void) => { frames.push(cb); return frames.length; },
+            cancelAnimationFrame: vi.fn(),
+        });
+        const limitOf = vi.fn(() => 1200);
+        const stop = observePlayersPlacement(f.holder, f.root, limitOf);
+        expect(f.holder.dataset.players).toBe('above');
+        expect(limitOf).toHaveBeenCalledTimes(1);
+        // Three back-to-back ResizeObserver fires in one frame schedule only a single rAF measurement.
+        f.observers[0].cb();
+        f.observers[0].cb();
+        f.observers[0].cb();
+        expect(frames).toHaveLength(1);
+        const setAttrSpy = vi.spyOn(f.holder, 'setAttribute');
+        const rmAttrSpy = vi.spyOn(f.holder, 'removeAttribute');
+        frames.shift()!();
+        expect(limitOf).toHaveBeenCalledTimes(2);
+        expect(setAttrSpy).not.toHaveBeenCalled();
+        expect(rmAttrSpy).not.toHaveBeenCalled();
+        expect(f.holder.dataset.players).toBe('above');
+        stop();
+    });
 });
 
 describe('limitFromShells (the page model: Home at rest and the open copy)', () => {

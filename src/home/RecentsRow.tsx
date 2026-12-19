@@ -119,7 +119,7 @@ function useSquareCover(appId: number, on: boolean, cover: string[]): string[] |
  * card that is growing or shrinking during a step never shows a bare edge.
  */
 export function capsuleBlur(i: number, selected: number, firstWide = false): boolean {
-    return Math.abs(i - selected) <= 1 || (firstWide && i === 0);
+    return firstWide ? i === 0 : Math.abs(i - selected) <= 1;
 }
 
 /**

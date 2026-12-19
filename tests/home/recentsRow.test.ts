@@ -9,6 +9,9 @@ describe('capsuleBlur', () => {
     it('on the Library card (selected = count) only the last game keeps it', () => {
         expect([0, 1, 2].map((i) => capsuleBlur(i, 3))).toEqual([false, false, true]);
     });
+    it('in Steam row style (firstWide = true), only the first wide card draws the blurred base', () => {
+        expect([0, 1, 2, 3, 4].map((i) => capsuleBlur(i, 3, true))).toEqual([true, false, false, false, false]);
+    });
 });
 
 describe('greyedOut', () => {

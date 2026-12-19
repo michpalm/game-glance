@@ -5,7 +5,7 @@ import { ART_FILL_FILTER, EXPANDED_INSET, EXPANDED_MASK } from '../../src/home/h
 import { describe, expect, it } from 'vitest';
 import { SOURCE_PILL } from '../../src/styles/sourcePill';
 import {
-    closingRules, CLOSING_MOVES, openingRules, statusCss, HOME_GLASS, HOME_PILL, PILL_CHIPS_GAP,
+    closingRules, CLOSING_MOVES, openingRules, statusCss, HOME_GLASS, HOME_RETURN_PARTS, HOME_PILL, PILL_CHIPS_GAP,
     FEED_DIM, FEED_SHEET, giveWayVars, hexAlpha, homeCss, homeStack, MAX_STACK_SHIFT, sourcePillTop, stackShift, TITLE_BLOCK, titleBlockBottom, titleBlockLayout,
 } from '../../src/home/homeCss';
 import { sourcePillLook } from '../../src/styles/sourcePill';
@@ -188,7 +188,9 @@ describe('hero frost while the feed sheet is up (Michael, 2026-11-19)', () => {
         const frost = ruleFor(css, '.gh-scrim-frost');
         expect(frost).toContain('backdrop-filter: blur(24px)');
         expect(frost).toContain('opacity: var(--gh-frost)');
+        expect(frost).toContain('visibility: hidden');
         expect(frost).toContain(`transition: opacity ${SHEET_MS}ms`);
+        expect(ruleFor(css, '.gh-sheet-up .gh-scrim-frost')).toContain('visibility: visible');
         expect(ruleFor(css, '.gh-root')).toContain('--gh-frost: 0');
     });
     it('the page shading (shadow) leaves with the sheet up, in step with the frost, and is back while a game opens', () => {
@@ -1093,9 +1095,12 @@ describe('the way back (B from a page)', () => {
     it('never as one layer: a fading parent cuts the glass inside it off from the art, which then shows unblurred until the fade ends', () => {
         expect(css).not.toMatch(/\.gh-back \.gh-safe\s*\{/);
         const glass = HOME_GLASS.join(', ');
-        // The glass fades itself; around it, the largest parts that hold no glass fade, each once.
+        const parts = HOME_RETURN_PARTS.join(', ');
+        // The glass fades itself; around it, the non-glass parts fade explicitly without a live :has() invalidation rule.
         expect(css).toMatch(new RegExp(`\\.gh-root:is\\(\\.gh-back, \\[data-gh-return\\]\\):not\\(\\.gh-bridge\\):not\\(\\[data-gh-opening\\]\\):not\\(\\[data-gh-closing\\]\\) \\.gh-safe :is\\(${esc(glass)}\\)[,\\s]`));
-        expect(css).toMatch(new RegExp(`\\.gh-root:is\\(\\.gh-back, \\[data-gh-return\\]\\):not\\(\\.gh-bridge\\):not\\(\\[data-gh-opening\\]\\):not\\(\\[data-gh-closing\\]\\) :is\\(\\.gh-safe, \\.gh-safe :has\\(${esc(glass)}\\)\\) > :not\\(:has\\(${esc(glass)}\\)\\):not\\(${esc(glass)}\\)`));
+        expect(css).toMatch(new RegExp(`\\.gh-root:is\\(\\.gh-back, \\[data-gh-return\\]\\):not\\(\\.gh-bridge\\):not\\(\\[data-gh-opening\\]\\):not\\(\\[data-gh-closing\\]\\) \\.gh-safe :is\\(${esc(parts)}\\)`));
+        const returnRule = css.split('\n').find((line) => line.includes('animation: gh-return-in'))!;
+        expect(returnRule).not.toContain(':has(');
     });
     it('a cancelled open (data-gh-return, openCancel.showCancelReturn) fades in exactly as the way back does', () => {
         expect(css).toMatch(/\.gh-root:is\(\.gh-back, \[data-gh-return\]\):not\(\.gh-bridge\):not\(\[data-gh-opening\]\):not\(\[data-gh-closing\]\) \.gh-safe :is\(/);

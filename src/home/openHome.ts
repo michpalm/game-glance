@@ -302,21 +302,48 @@ export function applyOpening(root: HTMLElement, variant: OpenVariant, vars: Moti
     };
 }
 
+const canvasCache = new WeakMap<Document, CanvasRenderingContext2D | null>();
+const fontFamilyCache = new WeakMap<Document, string>();
+const lineCache = new WeakMap<Document, Map<string, number>>();
+const playersLimitCache = new WeakMap<Document, Map<string, number | null>>();
+const PLAYERS_LIMIT_CACHE_MAX = 48;
+
+function measureFontFamily(root: Element): { doc: Document | null; family: string } {
+    try {
+        const doc = root.ownerDocument;
+        if (!doc) return { doc: null, family: 'sans-serif' };
+        let family = fontFamilyCache.get(doc);
+        if (family === undefined) {
+            family = doc.defaultView?.getComputedStyle(root).fontFamily || 'sans-serif';
+            fontFamilyCache.set(doc, family);
+        }
+        return { doc, family };
+    } catch {
+        return { doc: null, family: 'sans-serif' };
+    }
+}
+
+function measureCanvasContext(doc: Document | null): CanvasRenderingContext2D | null {
+    if (!doc) return null;
+    if (canvasCache.has(doc)) return canvasCache.get(doc) ?? null;
+    try {
+        const ctx = doc.createElement('canvas').getContext('2d');
+        canvasCache.set(doc, ctx);
+        return ctx;
+    } catch {
+        canvasCache.set(doc, null);
+        return null;
+    }
+}
+
 /**
  * The page's text widths, measured with a 2D canvas in Home's document and font (the page uses Steam's font too):
  * labels in capitals with their 0.18em letter spacing, values bold. 0 when nothing can be measured (the layout then
  * uses its bars and other columns).
  */
 export function canvasMeasure(root: Element): Measure {
-    let ctx: CanvasRenderingContext2D | null = null;
-    let family = 'sans-serif';
-    try {
-        const doc = root.ownerDocument;
-        ctx = doc.createElement('canvas').getContext('2d');
-        family = doc.defaultView?.getComputedStyle(root).fontFamily || family;
-    } catch {
-        ctx = null;
-    }
+    const { doc, family } = measureFontFamily(root);
+    const ctx = measureCanvasContext(doc);
     return (text, role, fontPx) => {
         if (!ctx) return 0;
         const label = role === 'label';
@@ -329,23 +356,28 @@ export function canvasMeasure(root: Element): Measure {
 /**
  * The page's 'normal' line height for a label (bold) or the caption (regular) at a font size, as the page draws it: a
  * hidden line in Home's document in the same font (a 'normal' line is the font's own, rounded to whole device px, so no
- * constant fits every screen). Once per role and size; 0 when nothing can be measured.
+ * constant fits every screen). Cached per document, font, role and size so repeated fit-line checks never append/remove
+ * measurement nodes into `.gh-root`; 0 when nothing can be measured.
  */
 export function lineMeasure(root: Element): LineMeasure {
-    const known = new Map<string, number>();
+    const { doc, family } = measureFontFamily(root);
+    let known = doc ? lineCache.get(doc) : undefined;
+    if (doc && !known) {
+        known = new Map<string, number>();
+        lineCache.set(doc, known);
+    }
     return (role, fontPx) => {
-        const key = `${role}|${fontPx}`;
-        const kept = known.get(key);
+        const key = `${family}|${role}|${Math.round(fontPx * 100)}`;
+        const kept = known?.get(key);
         if (kept !== undefined) return kept;
         let height = 0;
         try {
-            const doc = root.ownerDocument;
             if (!doc) return 0;
             const el = doc.createElement('div');
             Object.assign(el.style, {
                 position: 'absolute', left: '0', top: '0', visibility: 'hidden', pointerEvents: 'none', margin: '0', padding: '0', border: '0',
                 whiteSpace: 'nowrap', lineHeight: 'normal', fontSize: `${fontPx}px`, fontWeight: role === 'label' ? '700' : '400',
-                fontFamily: doc.defaultView?.getComputedStyle(root).fontFamily || 'sans-serif',
+                fontFamily: family,
             });
             el.textContent = role === 'label' ? 'PLAY TIME' : 'Played';
             root.appendChild(el);
@@ -355,7 +387,7 @@ export function lineMeasure(root: Element): LineMeasure {
             height = 0;
         }
         const h = Number.isFinite(height) && height > 0 ? height : 0;
-        known.set(key, h);
+        if (known && h > 0) known.set(key, h);
         return h;
     };
 }
@@ -482,13 +514,35 @@ export function readExtrasAsked(root: Element): ExtrasAsked {
 export function homePlayersLimit(root: Element, look: PageLook, slots: GameInfoSlots): number | null {
     try {
         const home = measureHome(root);
-        const win = root.ownerDocument?.defaultView;
-        if (!home || !win) return null;
+        const doc = root.ownerDocument;
+        const win = doc?.defaultView;
+        if (!home || !doc || !win) return null;
         const screen = viewportSize(win);
         if (!(screen.width > 0 && screen.height > 0)) return null;
         const store = home.store ?? { x: 0, y: 0, w: 0, h: 0 };
-        const page = pageTargets(look, screen, pageStatsFromChips(readChipTexts(root), look, null, slots), canvasMeasure(root), { w: store.w, h: store.h }, undefined, lineMeasure(root), slots.featured);
-        return limitFromShells(look, page.shells, page.d ?? 1);
+        const chips = readChipTexts(root);
+        const chipsKey = chips.map((c) => `${c.key}:${c.label}:${c.value}:${c.bar ? 1 : 0}`).join('|');
+        const slotsKey = `${slots.featured ?? ''}|${slots.stats.join(',')}`;
+        const cacheKey = `${look}|${screen.width}x${screen.height}|${Math.round(store.w)}x${Math.round(store.h)}|${slotsKey}|${chipsKey}`;
+        let memo = playersLimitCache.get(doc);
+        if (!memo) {
+            memo = new Map();
+            playersLimitCache.set(doc, memo);
+        }
+        if (memo.has(cacheKey)) {
+            const hit = memo.get(cacheKey)!;
+            memo.delete(cacheKey);
+            memo.set(cacheKey, hit);
+            return hit;
+        }
+        const page = pageTargets(look, screen, pageStatsFromChips(chips, look, null, slots), canvasMeasure(root), { w: store.w, h: store.h }, undefined, lineMeasure(root), slots.featured);
+        const limit = limitFromShells(look, page.shells, page.d ?? 1);
+        memo.set(cacheKey, limit);
+        if (memo.size > PLAYERS_LIMIT_CACHE_MAX) {
+            const oldest = memo.keys().next().value;
+            if (oldest !== undefined) memo.delete(oldest);
+        }
+        return limit;
     } catch {
         return null;
     }

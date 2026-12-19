@@ -20,10 +20,12 @@ export function HomePills({ appId, source, family, count, versions, onFocus, onB
     // The player pill's placement lives with this holder element (styles/playersFit placePlayersOn): a holder rebuilt on
     // the way back from a page is placed too (an effect in SpotlightHome kept watching the old one).
     const showsPlayers = players !== null;
+    const playersLimitRef = useRef(playersLimit);
+    playersLimitRef.current = playersLimit;
     const place = useCallback((el: HTMLSpanElement | null) => {
         host.current = el;
-        return placePlayersOn(showsPlayers, playersLimit)(el);
-    }, [showsPlayers, playersLimit]);
+        return placePlayersOn(showsPlayers, (root) => playersLimitRef.current(root))(el);
+    }, [showsPlayers]);
     const storeRef = useRef<HTMLDivElement | null>(null);
     const familyRef = useRef<HTMLDivElement | null>(null);
     const [open, setOpen] = useState(false);

@@ -107,7 +107,11 @@ export function useWarmup(games: WarmGame[], centre: number, ready: boolean, inf
             const artDeps: ArtWarmDeps = { has: artKnown, resolve: resolveArt, sleep };
             const cardDeps: ArtWarmDeps = { has: cardArtKnown, resolve: warmCardArt, sleep };
             // Minimal draws no wide card: no wide card art to warm (a later switch to Steam or Spotlight loads it as shown).
-            const art = Promise.all([warmArt(ids, artDeps, isCancelled), steps.cardArt ? warmArt(ids, cardDeps, isCancelled) : undefined]);
+            // Run hero art then wide card art serially so background decodes never contend with each other or browsing.
+            const art = (async () => {
+                await warmArt(ids, artDeps, isCancelled);
+                if (!cancelled && steps.cardArt) await warmArt(ids, cardDeps, isCancelled);
+            })();
             // The persisted counts first: no delay, so the chip is there on the very first selection after a restart.
             let seeded = false;
             for (const game of ordered) {
