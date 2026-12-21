@@ -66,6 +66,7 @@ export const CAP_HALO = '0 0 0 1px rgba(255,255,255,.6), 0 0 22px 2px rgba(255,2
 /** ...and its reflection below, fading in from about two thirds down the reflected card. */
 export const CAP_REFLECTION = 'below 6px linear-gradient(to bottom, transparent 62%, rgba(255,255,255,.35))';
 export const FEED_DIM = { rest: 0, sheet: 0.25 } as const;
+export const HOME_TOP_BAR_CSS = '.FlexGrowUniversalSearch::before { opacity: 0 !important; }';
 export const HOME_GLASS = ['.gh-chip', '.gh-btn', '.gh-store-choice', '.gh-store-face', '.gh-family', '.gh-players', '.gh-lib-body', '.gh-card', '.gh-cal-day'];
 /** Hover looks apply only in mouse mode (mouseMode). */
 const HOVER = `html[${MOUSE_ATTR}]`;

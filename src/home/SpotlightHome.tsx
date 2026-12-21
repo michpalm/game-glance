@@ -39,7 +39,7 @@ import { legibleAccent } from './accent';
 import { shownAccent } from './shownAccent';
 import { solveRaiseDelta } from './raised';
 import { watchLegendHeight, legendReserve } from './legend';
-import { FEED_DIM, FEED_SHEET, giveWayVars, homeCss, homeStack } from './homeCss';
+import { FEED_DIM, FEED_SHEET, HOME_TOP_BAR_CSS, giveWayVars, homeCss, homeStack } from './homeCss';
 import { noteHome, recentIndexFor, recentRefFor, takeRestore } from './homeMemory';
 import { eyebrowText, showEmptyMessage, usableSize } from './homeView';
 import { HomePills } from './HomePills';
@@ -621,6 +621,7 @@ export function SpotlightHome() {
         <div ref={rootRef} className={`gh-root${back ? ' gh-back' : ''}${overFill(heroFit) ? ' gh-fit' : ''}${heroFit === 'expanded' ? ' gh-expanded' : ''}${pageShading === 'none' ? ' gh-shade-none' : ''}${coverShape === 'square' ? ' gh-square' : ''}`} onPointerDown={onRootPointerDown} onPointerUp={onRootPointerUp} onPointerCancel={onRootPointerCancel} onWheel={onRootWheel} style={{ [TITLE_SCALE_VAR]: titleK, [COVER_ROUND_VAR]: coverRound(coverCorners), '--glance-accent': accent, '--glance-accent-text': legibleAccent(accent), '--gh-dim': sheetUp ? FEED_DIM.sheet : FEED_DIM.rest, '--gh-frost': sheetUp ? 1 : 0, '--gh-side': `${side}px`, '--gh-row': `${rowInset(side, tv)}px`, '--gh-pill': `${pillInset(tv)}px`, '--gh-bottom': `${legend}px`, '--gh-shift': `${stack.shift}px`, '--gh-raise': `${FEED_SHEET.raise + raiseDelta}px`, ...giveWayVars(give) } as CSSProperties}>
             <style>{css}</style>
             {enterOff && <style>{enterOff}</style>}
+            {!sheetUp && <style>{HOME_TOP_BAR_CSS}</style>}
             {/* No game until the restore is applied (Home back on B): the first game's art would flash before the selected one's. */}
             <HeroBackground appId={resolved ? shownGame?.appId ?? null : null} detailsVersion={data.detailsVersion} neighbours={heroNeighbours} />
             {/* The hero frosted while the feed sheet is up (under the opened game's hero, so that one opens sharp). */}
