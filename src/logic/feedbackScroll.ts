@@ -1,6 +1,7 @@
 import { LOG_PREFIX } from '../constants';
 import { CARD_NAV } from './cardNav';
 import { playRow } from '../styles/theme';
+import { SHEET } from '../home/motion';
 type ScrollOwner = { Element?: unknown; ScrollTo?(top: number, behavior: 'auto'): void };
 type Fiber = { stateNode?: ScrollOwner; return?: Fiber | null };
 
@@ -16,6 +17,59 @@ function nativeScroll(port: HTMLElement, top: number): boolean {
         }
     }
     return false;
+}
+
+export const GLIDE_MIN_PX = 80;
+
+function shownOffset(content: HTMLElement): number {
+    const transform = content.ownerDocument.defaultView?.getComputedStyle(content).transform;
+    const match = transform ? /matrix\(([^)]+)\)/.exec(transform) : null;
+    const y = match ? Number(match[1].split(',')[5]) : 0;
+    return Number.isFinite(y) ? y : 0;
+}
+
+const glides = new WeakMap<HTMLElement, () => void>();
+
+function glide(port: HTMLElement, delta: number): void {
+    const content = port.firstElementChild as HTMLElement | null;
+    const win = port.ownerDocument.defaultView;
+    if (!content?.style || typeof win?.requestAnimationFrame !== 'function' || Math.abs(delta) < GLIDE_MIN_PX) return;
+    glides.get(content)?.();
+    const from = delta + shownOffset(content);
+    content.style.transition = 'none';
+    content.style.transform = `translateY(${from}px)`;
+    content.getBoundingClientRect();
+    content.style.transition = `transform ${SHEET}`;
+    content.style.transform = 'translateY(0)';
+    const scrolled = () => port.dispatchEvent(new win.Event('scroll'));
+    let frame = win.requestAnimationFrame(function tick() {
+        scrolled();
+        frame = win.requestAnimationFrame(tick);
+    });
+    const stop = () => {
+        win.cancelAnimationFrame(frame);
+        content.removeEventListener('transitionend', end);
+        glides.delete(content);
+    };
+    const end = (event: TransitionEvent) => {
+        if (event.target !== content || event.propertyName !== 'transform') return;
+        stop();
+        content.style.removeProperty('transition');
+        content.style.removeProperty('transform');
+        scrolled();
+    };
+    content.addEventListener('transitionend', end);
+    glides.set(content, stop);
+}
+
+function scrollPortTo(port: HTMLElement, top: number): void {
+    const before = port.scrollTop;
+    if (!nativeScroll(port, top)) port.scrollTop = top;
+    try {
+        glide(port, port.scrollTop - before);
+    } catch (error) {
+        console.warn(`${LOG_PREFIX} could not glide the game page`, error);
+    }
 }
 
 function scrollPort(element: HTMLElement): HTMLElement | null {
@@ -50,7 +104,7 @@ export function centerFeedbackPanel(panel: HTMLElement): void {
     if (viewport.height <= 0 || port.clientHeight <= 0) return;
     const delta = ((rect.top + rect.bottom) / 2 - (viewport.top + viewport.bottom) / 2) * port.clientHeight / viewport.height;
     const top = Math.max(0, Math.min(port.scrollHeight - port.clientHeight, port.scrollTop + delta));
-    if (!nativeScroll(port, top)) port.scrollTop = top;
+    scrollPortTo(port, top);
 }
 
 /** The hero screen: Play and the Family Sharing pill. Scroll the page port to the top. */
@@ -61,7 +115,7 @@ export function scrollPageToTop(anchor: HTMLElement): void {
         const play = playSel ? anchor.ownerDocument.querySelector<HTMLElement>(playSel) : null;
         port = play ? scrollPort(play) : null;
     }
-    if (port && !nativeScroll(port, 0)) port.scrollTop = 0;
+    if (port) scrollPortTo(port, 0);
 }
 
 /** Present the submenu as its own screen, below Steam's header inset. */
@@ -73,7 +127,7 @@ function showMenus(section: HTMLElement, inset: number): void {
     if (viewport.height <= 0 || port.clientHeight <= 0) return;
     const delta = (rect.top - viewport.top) * port.clientHeight / viewport.height - inset;
     const top = Math.max(0, Math.min(port.scrollHeight - port.clientHeight, port.scrollTop + delta));
-    if (!nativeScroll(port, top)) port.scrollTop = top;
+    scrollPortTo(port, top);
 }
 
 /** After native focus callbacks, show the hero, feedback, or submenu for the selected zone. */
