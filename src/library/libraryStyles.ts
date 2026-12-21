@@ -31,13 +31,17 @@ const FADE = 'linear-gradient(180deg,#000 0%,#000 55%,transparent 100%)';
 /** The glance's columns: the stats keep their width and a wide logo (Half-Life 2 beside six stats) shrinks into what is
  * left (Michael, 2026-11-29, option A): minmax(0,1fr) for the logo, min-width:0 on its slot, max-width:100% on the image. */
 export const libraryStyles = `
-.gg-library .gg-pk-backdrop{filter:var(--gg-art-fill);opacity:.7}
+.gg-library-backdrops{position:absolute;inset:0;opacity:.7}
+.gg-library .gg-pk-backdrop{filter:var(--gg-art-fill);opacity:1;animation:gg-library-xfade 260ms ease both}
 .gg-library-floor{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,10,.10) 0%,rgba(5,7,10,.30) 55%,rgba(5,7,10,.50) 100%)}
-.gg-library-hero{position:absolute;left:0;right:0;top:0;height:${u(560)};-webkit-mask-image:${FADE};mask-image:${FADE};animation:gg-library-in var(--gg-fast) ease-out}
+.gg-library-hero{position:absolute;left:0;right:0;top:0;height:${u(560)};-webkit-mask-image:${FADE};mask-image:${FADE}}
+.gg-library-hero-layer{position:absolute;inset:0;animation:gg-library-xfade 260ms ease both}
 .gg-library-hero-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%}
 .gg-library-hero-soft .gg-library-hero-img{filter:var(--gg-art-fill);transform:scale(1.1)}
 .gg-library-hero-shade{position:absolute;inset:0;background:${SHADE},${SHADE_RIGHT}}
-@keyframes gg-library-in{from{opacity:.7}to{opacity:1}}
+@keyframes gg-library-xfade{from{opacity:0}to{opacity:1}}
+.gg-library .gg-library-under{animation:none}
+.gg-library-glance{animation:gg-library-xfade 260ms ease both}
 .gg-library-glance{position:absolute;left:${u(96)};top:${u(136)};width:${u(1728)};height:${u(392)};display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto auto;grid-template-areas:'. stats' 'logo stats' 'pills stats';column-gap:${u(48)};z-index:1;text-shadow:0 ${u(1)} ${u(3)} rgba(0,0,0,.95),0 0 ${u(22)} rgba(0,0,0,.8)}
 .gg-library-glance .gg-pk-fact-label{color:rgba(255,255,255,.8)}
 .gg-library-logo-slot{grid-area:logo;display:flex;align-items:flex-end;min-width:0}

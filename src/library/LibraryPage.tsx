@@ -152,6 +152,7 @@ export interface LibraryViewProps {
     focusIndex: number;
     /** The highlighted game once the highlight has rested; its hero and facts are drawn. */
     settled: LibGame | null;
+    previous?: LibGame | null;
     glance: Glance | null;
     collectionTiles: CollectionTile[];
     /** The active sort's name, shown beside the tabs (X changes it). */
@@ -172,13 +173,14 @@ export interface LibraryViewProps {
     onGameMenu(game: LibGame, anchor: unknown): void;
 }
 
-function HeroArt({ game, hero }: { game: LibGame; hero: LibraryViewProps['hero'] }) {
+function HeroArt({ game, hero, under = false }: { game: LibGame; hero: LibraryViewProps['hero']; under?: boolean }) {
     const art = hero(game.appId);
-    return <div className={art.soft ? 'gg-library-hero gg-library-hero-soft' : 'gg-library-hero'} key={game.appId}>
+    return <div className={`gg-library-hero-layer${art.soft ? ' gg-library-hero-soft' : ''}${under ? ' gg-library-under' : ''}`}>
         <CoverImg className="gg-library-hero-img" urls={art.urls} />
-        <div className="gg-library-hero-shade" />
     </div>;
 }
+
+export const LIBRARY_HERO_FADE_MS = 260;
 
 /** The logo's class: a dark one (measured luma under .3) gets a light lift so it reads on dark art. */
 export const logoClass = (luma: number | undefined) => (luma !== undefined && luma < .3 ? 'gg-library-logo gg-library-logo-dark' : 'gg-library-logo');
@@ -278,14 +280,18 @@ export function LibraryPageView(p: LibraryViewProps) {
     }
     const lastRow = Math.ceil(p.games.length / grid.cols) - 1;
     const tiles = p.tab === 'collections';
+    const shown = p.settled ? (p.previous && p.previous.appId !== p.settled.appId ? [p.previous, p.settled] : [p.settled]) : [];
     return <PageFrame className="gg-library" title="Library" onBack={p.onBack} onOptions={p.onOptions} optionsLabel="Options"
         onButtonDown={shoulderHandler(p.tabs.map(t => t.key), p.tab, key => p.onTab(key as TabKey))}
         backdrop={<>
             <style>{libraryStyles}</style>
             {p.settled && !tiles ? <>
-                {p.hero(p.settled.appId).urls[0] && <div className="gg-pk-backdrop" style={{ backgroundImage: `url("${p.hero(p.settled.appId).urls[0]}")` }} />}
+                <div className="gg-library-backdrops">{shown.map(g => p.hero(g.appId).urls[0] && <div key={g.appId} className={g === p.settled ? 'gg-pk-backdrop' : 'gg-pk-backdrop gg-library-under'} style={{ backgroundImage: `url("${p.hero(g.appId).urls[0]}")` }} />)}</div>
                 <div className="gg-library-floor" />
-                <HeroArt game={p.settled} hero={p.hero} />
+                <div className="gg-library-hero">
+                    {shown.map(g => <HeroArt key={g.appId} game={g} hero={p.hero} under={g !== p.settled} />)}
+                    <div className="gg-library-hero-shade" />
+                </div>
             </> : <div className="gg-pk-shade" />}
         </>}>
         {p.settled && !tiles && <GlanceView game={p.settled} glance={p.glance} logoScale={p.logoScale} collectionsRow={p.collectionsRow} />}
@@ -448,6 +454,16 @@ export function LibraryPage({ bindings, routeTab }: { bindings: LibraryBindings;
         for (const appId of logoAhead(games, focusIndex)) void resolveLogo(appId);
     }, [focusedGame?.appId]);
     const settled = tab === 'collections' ? null : games[settledIndex] ?? games[0] ?? null;
+    const [previous, setPrevious] = useState<LibGame | null>(null);
+    const shown = useRef(settled);
+    useLayoutEffect(() => {
+        const last = shown.current;
+        shown.current = settled;
+        if (!last || !settled || last.appId === settled.appId) return undefined;
+        setPrevious(last);
+        const timer = setTimeout(() => setPrevious(null), LIBRARY_HERO_FADE_MS);
+        return () => clearTimeout(timer);
+    }, [settled?.appId]);
     const settingsNow = useSettings();
     const proton = useProton(settled ? { appId: settled.appId, name: settled.name, isShortcut: settled.shortcut } : null, libraryProtonWanted(settingsNow.libraryStats), true);
     const facts = settled ? glance(settled, knownStats(settled, proton), collectionsOf(snapshot, settled.appId), new Date(), settingsNow.libraryStats, settingsNow.libraryCollections) : null;
@@ -554,7 +570,7 @@ export function LibraryPage({ bindings, routeTab }: { bindings: LibraryBindings;
         return () => view.removeEventListener('resize', measure);
     }, []);
     return <div ref={host} style={{ height: '100%' }}>
-        <LibraryPageView grid={coverGrid} logoScale={logoScale} collectionsRow={settingsNow.libraryCollections} tabs={tabs} tab={tab} games={games} focusIndex={focusIndex} settled={settled} glance={facts} collectionTiles={collectionTiles}
+        <LibraryPageView grid={coverGrid} logoScale={logoScale} collectionsRow={settingsNow.libraryCollections} tabs={tabs} tab={tab} games={games} focusIndex={focusIndex} settled={settled} previous={previous} glance={facts} collectionTiles={collectionTiles}
             hero={heroOf} cover={coverOf} coverArt={coverArtOf} onTab={onTab} onFocus={setFocusIndex}
             onMeasured={(appId, url, natural) => {
                 try { rememberSquare(appId, customArtVersion(appId, browserStores), isSquareArt(natural) ? url : null); } catch { return; }

@@ -107,8 +107,9 @@ describe('library focus dims the other covers (Michael, 2026-12-15: "dim the res
 });
 
 describe('library art swap speed (Michael, 2026-12-15: "improve the speed at which the background and the artwork changes")', () => {
-    it('the new art fades in fast and from most of the way there, not the base 250 ms from 40%', () => {
-        expect(libraryStyles).toMatch(/\.gg-library-hero\{[^}]*animation:gg-library-in var\(--gg-fast\) ease-out/);
-        expect(libraryStyles).toContain('@keyframes gg-library-in{from{opacity:.7}to{opacity:1}}');
+    it("the new art crossfades over the last one as fast as Home's (260 ms)", () => {
+        expect(libraryStyles).toMatch(/\.gg-library-hero-layer\{[^}]*animation:gg-library-xfade 260ms ease both/);
+        expect(libraryStyles).toContain('@keyframes gg-library-xfade{from{opacity:0}to{opacity:1}}');
+        expect(libraryStyles).toContain('.gg-library-backdrops{position:absolute;inset:0;opacity:.7}');
     });
 });
