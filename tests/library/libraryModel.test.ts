@@ -70,6 +70,7 @@ describe('routeChoice', () => {
         expect(routeChoice('/library/tab/Collections', fx)).toEqual({ kind: 'ours', tab: 'collections' });
         expect(routeChoice('/library/collections', fx)).toEqual({ kind: 'ours', tab: 'collections' });
         expect(routeChoice('/library/tab/DesktopApps', fx)).toEqual({ kind: 'ours', tab: 'nonSteam' });
+        expect(routeChoice('/library/tab/:id', fx)).toEqual({ kind: 'ours', tab: null });
         expect(routeChoice('/library/collection/abc', fx)).toEqual({ kind: 'ours', tab: 'col:abc' });
         expect(routeChoice('/library/tab/Soundtracks', fx)).toEqual({ kind: 'native' });
         expect(routeChoice('/library/tab/GreatOnDeck', fx)).toEqual({ kind: 'native' });

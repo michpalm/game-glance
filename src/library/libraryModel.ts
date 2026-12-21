@@ -90,6 +90,7 @@ export function routeChoice(path: string, s: LibrarySnapshot): RouteChoice {
         case 'Favorites': return ours(colKey(FAVORITES));
         case 'Collections': return ours('collections');
         case 'DesktopApps': return ours('nonSteam');
+        case ':id': return ours(null);
         default: return NATIVE;
     }
 }
