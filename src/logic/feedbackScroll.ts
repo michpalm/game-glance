@@ -1,7 +1,7 @@
 import { LOG_PREFIX } from '../constants';
 import { CARD_NAV } from './cardNav';
 import { playRow } from '../styles/theme';
-import { SHEET } from '../home/motion';
+import { SHEET, SHEET_MS } from '../home/motion';
 import { findTopBar } from '../home/topBar';
 type ScrollOwner = { Element?: unknown; ScrollTo?(top: number, behavior: 'auto'): void };
 type Fiber = { stateNode?: ScrollOwner; return?: Fiber | null };
@@ -44,7 +44,13 @@ function glide(port: HTMLElement, delta: number): void {
     content.style.transition = `transform ${SHEET}`;
     content.style.transform = 'translateY(0)';
     const scrolled = () => port.dispatchEvent(new win.Event('scroll'));
+    const until = Date.now() + SHEET_MS + 100;
     let frame = win.requestAnimationFrame(function tick() {
+        // A page left or hidden mid-glide gets no transitionend.
+        if (!content.isConnected || Date.now() > until) {
+            finish();
+            return;
+        }
         scrolled();
         frame = win.requestAnimationFrame(tick);
     });
@@ -53,12 +59,14 @@ function glide(port: HTMLElement, delta: number): void {
         content.removeEventListener('transitionend', end);
         glides.delete(content);
     };
-    const end = (event: TransitionEvent) => {
-        if (event.target !== content || event.propertyName !== 'transform') return;
+    const finish = () => {
         stop();
         content.style.removeProperty('transition');
         content.style.removeProperty('transform');
         scrolled();
+    };
+    const end = (event: TransitionEvent) => {
+        if (event.target === content && event.propertyName === 'transform') finish();
     };
     content.addEventListener('transitionend', end);
     glides.set(content, stop);

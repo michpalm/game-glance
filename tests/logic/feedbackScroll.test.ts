@@ -38,7 +38,7 @@ function fixture(scale = 1, native = true) {
         active = document.querySelector(selector) as unknown as Element;
         active!.dispatchEvent(new window.Event('focusin', { bubbles: true }));
     };
-    return { document: document as unknown as Document, panel, port, state, flush, focus };
+    return { document: document as unknown as Document, panel, port, state, frames, flush, focus };
 }
 
 describe('game-page focus scrolling', () => {
@@ -59,6 +59,16 @@ describe('game-page focus scrolling', () => {
         const f = fixture(1, false);
         centerFeedbackPanel(f.panel);
         expect(f.port.scrollTop).toBe(417);
+    });
+
+    it('stops following the glide once the page is left', () => {
+        const f = fixture();
+        centerFeedbackPanel(f.panel);
+        f.flush();
+        expect(f.frames.size).toBe(1);
+        f.port.remove();
+        f.flush();
+        expect(f.frames.size).toBe(0);
     });
 
     it('waits for native focus scrolling and centers again when another response is selected', () => {
