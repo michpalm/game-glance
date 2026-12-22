@@ -46,7 +46,6 @@ function glide(port: HTMLElement, delta: number): void {
     const scrolled = () => port.dispatchEvent(new win.Event('scroll'));
     const until = Date.now() + SHEET_MS + 100;
     let frame = win.requestAnimationFrame(function tick() {
-        // A page left or hidden mid-glide gets no transitionend.
         if (!content.isConnected || Date.now() > until) {
             finish();
             return;
