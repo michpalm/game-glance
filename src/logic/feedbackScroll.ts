@@ -2,6 +2,7 @@ import { LOG_PREFIX } from '../constants';
 import { CARD_NAV } from './cardNav';
 import { playRow } from '../styles/theme';
 import { SHEET } from '../home/motion';
+import { findTopBar } from '../home/topBar';
 type ScrollOwner = { Element?: unknown; ScrollTo?(top: number, behavior: 'auto'): void };
 type Fiber = { stateNode?: ScrollOwner; return?: Fiber | null };
 
@@ -19,10 +20,11 @@ function nativeScroll(port: HTMLElement, top: number): boolean {
     return false;
 }
 
-export const GLIDE_MIN_PX = 80;
+export const GLIDE_MIN_SHARE = 1 / 6;
 
 function shownOffset(content: HTMLElement): number {
-    const transform = content.ownerDocument.defaultView?.getComputedStyle(content).transform;
+    const view = content.ownerDocument.defaultView;
+    const transform = typeof view?.getComputedStyle === 'function' ? view.getComputedStyle(content).transform : null;
     const match = transform ? /matrix\(([^)]+)\)/.exec(transform) : null;
     const y = match ? Number(match[1].split(',')[5]) : 0;
     return Number.isFinite(y) ? y : 0;
@@ -33,7 +35,7 @@ const glides = new WeakMap<HTMLElement, () => void>();
 function glide(port: HTMLElement, delta: number): void {
     const content = port.firstElementChild as HTMLElement | null;
     const win = port.ownerDocument.defaultView;
-    if (!content?.style || typeof win?.requestAnimationFrame !== 'function' || Math.abs(delta) < GLIDE_MIN_PX) return;
+    if (!content?.style || typeof win?.requestAnimationFrame !== 'function' || Math.abs(delta) < port.clientHeight * GLIDE_MIN_SHARE) return;
     glides.get(content)?.();
     const from = delta + shownOffset(content);
     content.style.transition = 'none';
@@ -125,7 +127,12 @@ function showMenus(section: HTMLElement, inset: number): void {
     const rect = section.getBoundingClientRect();
     const viewport = port.getBoundingClientRect();
     if (viewport.height <= 0 || port.clientHeight <= 0) return;
-    const delta = (rect.top - viewport.top) * port.clientHeight / viewport.height - inset;
+    const scale = port.clientHeight / viewport.height;
+    const bar = findTopBar(section.ownerDocument, section.ownerDocument.defaultView?.innerWidth ?? 0)?.getBoundingClientRect();
+    const room = Math.max(inset, bar ? (bar.bottom - viewport.top) * scale : 0);
+    const content = port.firstElementChild as HTMLElement | null;
+    const drawn = content?.style ? shownOffset(content) : 0;
+    const delta = (rect.top - viewport.top) * scale - drawn - room;
     const top = Math.max(0, Math.min(port.scrollHeight - port.clientHeight, port.scrollTop + delta));
     scrollPortTo(port, top);
 }

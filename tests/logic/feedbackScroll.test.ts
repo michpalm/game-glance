@@ -122,6 +122,24 @@ describe('game-page focus scrolling', () => {
         stop();
     });
 
+    it('keeps the submenu section below Steam’s top bar when the bar is taller than the inset', () => {
+        const f = fixture();
+        const doc = f.document;
+        Object.defineProperty(doc.defaultView!, 'innerWidth', { value: 800, configurable: true });
+        const bar = doc.createElement('div');
+        const avatar = doc.createElement('div');
+        avatar.className = 'x_avatarHolder';
+        bar.appendChild(avatar);
+        doc.body.appendChild(bar);
+        avatar.getBoundingClientRect = () => ({ top: 12, bottom: 44, height: 32, width: 32 }) as DOMRect;
+        bar.getBoundingClientRect = () => ({ top: 0, bottom: 48, height: 48, width: 800 }) as DOMRect;
+        const stop = installPageFocusScrolling(doc, '.feedback', { selector: '#menus', inset: 40 });
+        f.focus('#tab');
+        f.flush(); f.flush();
+        expect(f.port.scrollTop).toBe(752);
+        stop();
+    });
+
     it('lets submenu contents scroll normally after leaving the tab header', () => {
         const f = fixture(2);
         const stop = installPageFocusScrolling(f.document, '.feedback', { selector: '#menus', inset: 40 });
